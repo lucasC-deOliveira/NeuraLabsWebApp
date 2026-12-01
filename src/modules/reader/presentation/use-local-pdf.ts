@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { desktop } from "@/lib/vault-bridge";
-import { openLocalPdf, type LocalPdf } from "../infra/pdf-reader";
+import { openLocalPdf, type LocalPdf } from "@/lib/pdf-reader";
 
 interface LocalPdfState {
   book: LocalPdf | null;

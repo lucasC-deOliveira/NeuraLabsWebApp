@@ -58,6 +58,7 @@ export interface ParsedQuestaoPreview {
 }
 
 export interface ParseUploadResult {
+  missingQuestionNumbers?: number[];
   tituloSugerido: string | null;
   questoes: ParsedQuestaoPreview[];
 }

@@ -13,6 +13,7 @@ export interface ExamLlmRequest {
   userId: string;
   messages: ExamLlmMessage[];
   temperature?: number;
+  signal?: AbortSignal;
 }
 
 export interface ExamLlmPort {

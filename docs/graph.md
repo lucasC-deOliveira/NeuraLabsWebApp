@@ -668,6 +668,8 @@ Disponível apenas no **app desktop** (Electron).
 
 O vault é uma pasta local de arquivos `.md` compatível com Obsidian. Cada entidade tem um Markdown com ID estável, e o índice do grafo em `Projects/` usa wikilinks para esses arquivos. Metadados de grafos novos ficam em `.neuralabs/graphs/<id>/`. Novos registros de estudo ficam em `.neuralabs/study/`.
 
+Os documentos originais de provas importadas pelo Electron ficam em `Resources/provas/<id-da-prova>/` quando um vault está configurado. O índice `.sources.json` informa os nomes originais e associa os IDs das questões às páginas físicas do PDF quando identificadas. Consulte o documento dessa pasta para citar ou conferir a questão.
+
 Pastas `<slug>--<id>/` e registros de estudo já existentes na raiz continuam acessíveis durante a transição. Desvincular um item de um grafo no PARA compartilhado preserva o Markdown da entidade.
 
 ### Propostas de agentes externos

@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { CheckCircle2Icon, AlertCircleIcon, Trash2Icon } from "lucide-react";
 import type { ParsedQuestaoPreview } from "../../domain/prova.types";
 
@@ -9,7 +10,11 @@ const TIPO_LABEL: Record<string, string> = {
   MULTIPLA_ESCOLHA: "MC",
 };
 
-export function ParsedQuestaoRow({ q, onRemove }: { q: ParsedQuestaoPreview; onRemove: () => void }) {
+export function ParsedQuestaoRow({ q, onRemove, onViewSource }: {
+  q: ParsedQuestaoPreview;
+  onRemove: () => void;
+  onViewSource?: (question: ParsedQuestaoPreview) => void;
+}) {
   const gabaritoOk = q.gabarito !== "?";
   return (
     <div className="rounded-lg border bg-card p-3 space-y-1.5">
@@ -29,11 +34,17 @@ export function ParsedQuestaoRow({ q, onRemove }: { q: ParsedQuestaoPreview; onR
               {q.gabarito}
             </span>
           </div>
-          <p className="text-sm leading-snug">{q.enunciado}</p>
+          <p className="whitespace-pre-wrap break-words text-sm leading-snug">{q.enunciado}</p>
+          {onViewSource && (
+            <Button type="button" variant="link" size="sm" className="h-auto p-0"
+              aria-label={`Ver questão ${q.numero} no PDF original`} onClick={() => onViewSource(q)}>
+              Ver no PDF original
+            </Button>
+          )}
           {q.alternativas && (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 mt-1">
+            <div className="mt-1 space-y-1">
               {q.alternativas.map((a) => (
-                <p key={a.letra} className={`text-xs truncate ${a.letra === q.gabarito ? "font-medium text-green-600 dark:text-green-400" : "text-muted-foreground"}`}>
+                <p key={a.letra} className={`whitespace-pre-wrap break-words text-xs ${a.letra === q.gabarito ? "font-medium text-green-600 dark:text-green-400" : "text-muted-foreground"}`}>
                   <span className="font-mono">{a.letra}.</span> {a.texto}
                 </p>
               ))}

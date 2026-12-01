@@ -40,13 +40,14 @@ export interface PomodoroTick {
 }
 
 /**
- * Um segundo de relógio: desconta e, ao chegar a zero, vira o ciclo já com a
- * duração cheia do próximo.
+ * Advances the timer by elapsed seconds, including time spent in the background.
  * @example tick({ cycle: "work", secondsLeft: 1 }) // { cycle: "rest", secondsLeft: 300 }
  */
-export function tick(state: PomodoroTick): PomodoroTick {
-  const secondsLeft = state.secondsLeft - 1;
-  if (secondsLeft > 0) return { cycle: state.cycle, secondsLeft };
-  const cycle = nextCycle(state.cycle);
-  return { cycle, secondsLeft: cycleSeconds(cycle) };
+export function tick(state: PomodoroTick, elapsed = 1): PomodoroTick {
+  if (elapsed < state.secondsLeft) return { cycle: state.cycle, secondsLeft: state.secondsLeft - elapsed };
+  const next = nextCycle(state.cycle);
+  const remainder = (elapsed - Math.max(1, state.secondsLeft)) % (WORK_SECONDS + REST_SECONDS);
+  const nextLength = cycleSeconds(next);
+  if (remainder < nextLength) return { cycle: next, secondsLeft: nextLength - remainder };
+  return { cycle: state.cycle, secondsLeft: cycleSeconds(state.cycle) - (remainder - nextLength) };
 }

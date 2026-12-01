@@ -1,3 +1,5 @@
+import type { ImportedExamResult } from "@contracts/exam-originals";
+import type { ExamUploadOptions } from "@contracts/exam-upload-progress";
 // Port the provas presentation depends on. The infra/ HTTP adapter implements it
 // over @/lib/provas-api (ACL); tests mock the boundary.
 import type {
@@ -13,6 +15,6 @@ export interface ProvasPort {
   getProva(id: string): Promise<ProvaDetail>;
   createProva(input: CreateProvaInput): Promise<{ provaId: string }>;
   deleteProva(id: string): Promise<void>;
-  parseUpload(provaFile: File, gabaritoFile: File): Promise<ParseUploadResult>;
-  createFromParsed(input: CreateFromParsedInput): Promise<{ provaId: string }>;
+  parseUpload(provaFile: File, gabaritoFile: File, progress?: ExamUploadOptions): Promise<ParseUploadResult>;
+  createFromParsed(input: CreateFromParsedInput): Promise<ImportedExamResult>;
 }

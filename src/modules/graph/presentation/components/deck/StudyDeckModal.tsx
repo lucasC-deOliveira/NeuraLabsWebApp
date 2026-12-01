@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DeckStudyWindow } from "./DeckStudyWindow";
 import { Button } from "@/components/ui/button";
 import { Loader2Icon, EyeIcon, CheckCircle2Icon, ClockIcon, InfoIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -321,12 +320,16 @@ function DeckHeader({
   reviewed,
   queue,
   index,
+  floating,
+  widgetAction,
 }: {
   titulo: string;
   phase: Phase;
   reviewed: number;
   queue: QueueCard[];
   index: number;
+  floating: boolean;
+  widgetAction?: ReactNode;
 }) {
   // Cards únicos restantes (sem contar re-queued duplicates)
   const uniqueRemaining = queue.slice(index).filter((c, i, arr) => arr.findIndex((x) => x.id === c.id) === i).length;
@@ -336,17 +339,22 @@ function DeckHeader({
       : phase === "answer" ? "Como foi?"
       : phase === "complete" ? "Sessão concluída."
       : " ";
+  const Title = floating ? "h2" : DialogTitle;
+  const Description = floating ? "p" : DialogDescription;
   return (
     <DialogHeader className="shrink-0">
-      <DialogTitle className="flex items-center justify-between gap-2">
-        <span className="truncate">Estudar: {titulo || "baralho"}</span>
-        {showProgress && (
-          <span className="shrink-0 text-xs font-normal text-muted-foreground">
-            {reviewed} revisados · {uniqueRemaining} restantes
-          </span>
-        )}
-      </DialogTitle>
-      <DialogDescription>{description}</DialogDescription>
+      <Title className="w-full font-medium [overflow-wrap:anywhere]">Estudar: {titulo || "baralho"}</Title>
+      <Description className="text-sm text-muted-foreground">{description}</Description>
+      {(widgetAction || showProgress) && (
+        <div className="flex items-center gap-2">
+          {widgetAction}
+          {showProgress && (
+            <span className="ml-auto text-right text-xs font-normal text-muted-foreground">
+              {reviewed} revisados · {uniqueRemaining} restantes
+            </span>
+          )}
+        </div>
+      )}
     </DialogHeader>
   );
 }
@@ -513,25 +521,21 @@ export function StudyDeckModal(props: StudyDeckModalProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-lg flex max-h-[85dvh] flex-col overflow-hidden gap-0">
-        <DeckHeader titulo={titulo} phase={phase} reviewed={reviewed} queue={queue} index={index} />
-
-        <div className="min-h-0 flex-1 overflow-y-auto py-4">
-          <DeckBody
-            phase={phase}
-            card={card}
-            queue={queue}
-            totalNoDeck={totalNoDeck}
-            reviewed={reviewed}
-            waitingUntil={waitingUntil}
-            semPesos={semPesos}
-            onClose={() => handleOpenChange(false)}
-            onReveal={() => setPhase("answer")}
-            onGrade={handleGrade}
-          />
-        </div>
-      </DialogContent>
-    </Dialog>
+    <DeckStudyWindow open={open} onOpenChange={handleOpenChange}
+      header={(floating, widgetAction) => <DeckHeader titulo={titulo} phase={phase} reviewed={reviewed} queue={queue}
+        index={index} floating={floating} widgetAction={widgetAction} />}>
+        <DeckBody
+          phase={phase}
+          card={card}
+          queue={queue}
+          totalNoDeck={totalNoDeck}
+          reviewed={reviewed}
+          waitingUntil={waitingUntil}
+          semPesos={semPesos}
+          onClose={() => handleOpenChange(false)}
+          onReveal={() => setPhase("answer")}
+          onGrade={handleGrade}
+        />
+    </DeckStudyWindow>
   );
 }

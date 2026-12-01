@@ -100,4 +100,18 @@ describe("parseProvaUpload", () => {
       parseProvaUpload(new File(["a"], "p.pdf"), new File(["b"], "g.pdf")),
     ).rejects.toThrow("arquivo inválido");
   });
+
+  it("rejects an oversized answer key before sending the multipart request", async () => {
+    const answerKey = new File(["a"], "gabarito.pdf");
+    Object.defineProperty(answerKey, "size", { value: 100 * 1024 ** 2 + 1 });
+    await expect(parseProvaUpload(new File(["b"], "prova.pdf"), answerKey))
+      .rejects.toThrow('O arquivo "gabarito.pdf" excede o limite de 100 MiB');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("explains the rejection if the server or proxy has a lower upload limit", async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 413 });
+    await expect(parseProvaUpload(new File(["a"], "prova.pdf")))
+      .rejects.toThrow("O servidor recusou o envio pelo tamanho dos arquivos");
+  });
 });

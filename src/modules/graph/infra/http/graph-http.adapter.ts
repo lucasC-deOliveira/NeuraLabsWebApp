@@ -1,3 +1,4 @@
+import type { ImportedExamResult } from "@contracts/exam-originals";
 // HTTP adapter (infra) — the ONLY place inside src/modules/graph that touches the
 // @/lib/*-api HTTP edge. Implements the application ports by delegating to the
 // existing clients (Anti-Corruption Layer), so presentation/application never
@@ -492,7 +493,7 @@ export class HttpGraphAdapter
     titulo: string;
     questoes: ParsedQuestao[];
     grafoId?: string;
-  }): Promise<{ provaId: string }> {
+  }): Promise<ImportedExamResult> {
     return createProvaFromParsed(input);
   }
 

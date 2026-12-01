@@ -1,3 +1,7 @@
+import type { ImportedExamResult } from "@contracts/exam-originals";
+import { maxFileMiB } from "@contracts/exam-upload-limits.json";
+import type { ExamUploadOptions } from "@contracts/exam-upload-progress";
+import { uploadExamMultipart } from "./exam-upload-transport";
 import { apiFetch, getToken } from "./api";
 import { vaultExamHistoryPage, vaultProvaAttemptResponse, type VaultExamHistoryPage, type VaultProvaAttemptBody } from "../../contracts/provas";
 import type { AlternativaMultipla, TipoQuestao } from "./questions-api";
@@ -103,6 +107,7 @@ export interface QuestaoConceitosPreview {
 }
 
 export interface ParseUploadResult {
+  missingQuestionNumbers?: number[];
   tituloSugerido: string | null;
   questoes: ParsedQuestaoPreview[];
 }
@@ -111,26 +116,41 @@ export async function parseProvaUpload(
   provaFile: File,
   gabaritoFile?: File | null,
   aiExtraction = true,
+  progress?: ExamUploadOptions,
 ): Promise<ParseUploadResult> {
+  const oversized = [provaFile, gabaritoFile].find((file) => file && file.size > maxFileMiB * 1024 ** 2);
+  if (oversized) throw new Error(`O arquivo "${oversized.name}" excede o limite de ${maxFileMiB} MiB por arquivo.`);
   const formData = new FormData();
   formData.append("prova", provaFile);
   // Gabarito é opcional: sem ele, o backend devolve gabarito "?" em cada questão.
   if (gabaritoFile) formData.append("gabarito", gabaritoFile);
   // Desligar = extração só determinística (0 token de LLM) no backend.
   if (!aiExtraction) formData.append("aiExtraction", "false");
+  if (progress) formData.append("progress", "stream");
 
   const base = (await import("./api")).resolveApiUrl();
   const token = getToken();
-  const res = await fetch(`${base}/provas/parse-upload`, {
+  const url = `${base}/provas/parse-upload`;
+  const res = progress ? await uploadExamMultipart(url, formData, token, progress) : await fetch(url, {
     method: "POST",
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: formData,
   });
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ message: res.statusText }));
-    throw new Error(err.message ?? "Erro ao processar arquivos");
+    if (res.status === 413) throw new Error("O servidor recusou o envio pelo tamanho dos arquivos. Tente com arquivos menores.");
+    if (res.status === 401) throw new Error("Sua sessão expirou. Entre novamente para importar a prova.");
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      throw new Error("O servidor de importação não respondeu. Tente novamente em instantes.");
+    }
+    const err = await res.json().catch(() => null);
+    if (res.status >= 500 && (!err?.message || err.message === "Internal server error")) {
+      throw new Error("O servidor encontrou um erro ao extrair as questões. Tente novamente ou use outra versão dos arquivos.");
+    }
+    throw new Error(err?.message ?? "Erro ao processar os arquivos.");
   }
-  return res.json();
+  const result = await res.json().catch(() => null);
+  if (!Array.isArray(result?.questoes)) throw new Error("O servidor devolveu uma resposta inválida para a importação.");
+  return result;
 }
 
 // The figure endpoint is JWT-guarded, so an <img src> (no Authorization header)
@@ -155,7 +175,7 @@ export interface CreateFromParsedInput {
   grafoId?: string;
 }
 
-export function createProvaFromParsed(data: CreateFromParsedInput): Promise<{ provaId: string }> {
+export function createProvaFromParsed(data: CreateFromParsedInput): Promise<ImportedExamResult> {
   return apiFetch("/provas/from-parsed", { method: "POST", body: JSON.stringify(data) });
 }
 

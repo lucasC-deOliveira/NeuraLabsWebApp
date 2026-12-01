@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactElement } from "react";
 import { ScanTextIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ReaderOcrLanguage, ReaderOcrPage } from "@contracts/reader-ocr";
-import type { LocalPdf } from "../infra/pdf-reader";
+import type { LocalPdf } from "@/lib/pdf-reader";
 import { hasEmbeddedPageText } from "../domain/reader-page-format";
 
 interface ReaderOcrPanelProps {

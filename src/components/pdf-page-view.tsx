@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { drawLocalPdfPage, type LocalPdf } from "../infra/pdf-reader";
+import { drawLocalPdfPage, type LocalPdf } from "@/lib/pdf-reader";
 import "./pdf-selection.css";
 
 interface PdfPageViewProps {

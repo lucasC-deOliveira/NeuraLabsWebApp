@@ -10,6 +10,7 @@ directories:
 # como recurso desempacotado e é carregada via file:// (HashRouter).
 files:
   - electron/**/*
+  - contracts/exam-upload-limits.json
   - package.json
   # o main.js só usa electron + builtins; a UI vai em dist (extraResources).
   # Evita empacotar node_modules redundante no asar.

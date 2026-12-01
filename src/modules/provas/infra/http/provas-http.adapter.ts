@@ -1,3 +1,5 @@
+import type { ImportedExamResult } from "@contracts/exam-originals";
+import type { ExamUploadOptions } from "@contracts/exam-upload-progress";
 // ACL over @/lib/provas-api. Only this infra adapter knows the lib boundary.
 import {
   listProvas,
@@ -33,11 +35,11 @@ export class HttpProvasAdapter implements ProvasPort {
     await deleteProva(id);
   }
 
-  parseUpload(provaFile: File, gabaritoFile: File): Promise<ParseUploadResult> {
-    return parseProvaUpload(provaFile, gabaritoFile);
+  parseUpload(provaFile: File, gabaritoFile: File, progress?: ExamUploadOptions): Promise<ParseUploadResult> {
+    return parseProvaUpload(provaFile, gabaritoFile, true, progress);
   }
 
-  createFromParsed(input: CreateFromParsedInput): Promise<{ provaId: string }> {
+  createFromParsed(input: CreateFromParsedInput): Promise<ImportedExamResult> {
     return createProvaFromParsed(input);
   }
 }
