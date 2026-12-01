@@ -21,12 +21,18 @@ import { parseGabarito } from '../../domain/services/parse-gabarito';
 import { applyGabarito, gabaritoCovers } from '../../domain/services/apply-gabarito';
 import type { ParsedQuestao } from '../../domain/prova';
 import { attachFiguresToQuestoes } from '../../domain/services/attach-figures';
+import { examExtractionBatches } from '../../domain/services/exam-extraction-batches';
+import type { ExamProcessingProgress } from '../../../../../../contracts/exam-upload-progress';
 
 // Low temperature: exam extraction is a faithful transcription task, not creative.
 const PARSE_TEMPERATURE = 0.1;
 // Trust the deterministic parser when it recognizes at least this share of the
 // questions; otherwise the format is unfamiliar and we fall back to the LLM.
 const DETERMINISTIC_CONFIDENCE = 0.7;
+interface ExamParsingProgress {
+  report: (progress: ExamProcessingProgress) => void;
+  signal: AbortSignal;
+}
 
 /**
  * Parses an uploaded exam into structured questions. Tier 1 (no answer key):
@@ -51,13 +57,17 @@ export class ParseExamUploadUseCase {
     prova: UploadedDocument,
     gabarito?: UploadedDocument,
     allowLlm = true,
+    progress?: ExamParsingProgress,
   ): Promise<ParsedUpload> {
+    progress?.report({ stage: 'processing', step: 'reading' });
     // Pre-clean (drop cover/boilerplate) to cut tokens and improve coverage.
     const provaText = cleanExamText(await this.extractor.extract(prova));
     const upload = gabarito
-      ? await this.parseWithGabarito(userId, provaText, gabarito, allowLlm)
-      : await this.parseWithoutGabarito(userId, provaText, allowLlm);
-    return this.withFigures(prova, upload);
+      ? await this.parseWithGabarito(userId, provaText, gabarito, allowLlm, progress)
+      : await this.parseWithoutGabarito(userId, provaText, allowLlm, progress);
+    progress?.signal.throwIfAborted();
+    progress?.report({ stage: 'processing', step: 'figures' });
+    return this.withFigures(prova, reportMissingQuestions(provaText, upload));
   }
 
   // With an answer key, fill the deterministic (+surgical) prova parse from a
@@ -69,30 +79,34 @@ export class ParseExamUploadUseCase {
     provaText: string,
     gabarito: UploadedDocument,
     allowLlm: boolean,
+    progress?: ExamParsingProgress,
   ): Promise<ParsedUpload> {
     const gabaritoText = await this.extractor.extract(gabarito);
     const gabaritos = parseGabarito(gabaritoText);
     const parsed =
-      gabaritos.size > 0 ? await this.parseWithoutGabarito(userId, provaText, allowLlm) : null;
+      gabaritos.size > 0
+        ? await this.parseWithoutGabarito(userId, provaText, allowLlm, progress)
+        : null;
     if (parsed && gabaritoCovers(parsed.questoes, gabaritos)) {
       return { ...parsed, questoes: applyGabarito(parsed.questoes, gabaritos) };
     }
     if (!allowLlm) return parsed ?? { tituloSugerido: null, questoes: [] };
-    const messages = buildExamParsePrompt(provaText, gabaritoText);
-    const content = await this.llm.complete({ userId, messages, temperature: PARSE_TEMPERATURE });
-    return parseExamResponse(content);
+    const recovered = await this.parseBatches(userId, provaText, gabaritoText, progress);
+    return mergeWithAnswerKey(parsed, recovered, gabaritos);
   }
 
   private async parseWithoutGabarito(
     userId: string,
     provaText: string,
     allowLlm: boolean,
+    progress?: ExamParsingProgress,
   ): Promise<ParsedUpload> {
-    const judgment = confidentUpload(
-      extractJudgmentItems(provaText),
-      countJudgmentItems(provaText),
-    );
-    return judgment ?? (await this.parseMultipleChoice(userId, provaText, allowLlm));
+    const total = countJudgmentItems(provaText);
+    const judgment = confidentUpload(extractJudgmentItems(provaText), total);
+    if (!judgment) return this.parseMultipleChoice(userId, provaText, allowLlm, progress);
+    if (!allowLlm || judgment.questoes.length >= total) return judgment;
+    const recovered = await this.parseBatches(userId, provaText, undefined, progress);
+    return { ...recovered, questoes: mergeQuestoes(judgment.questoes, recovered.questoes) };
   }
 
   // Trusts the deterministic MC parse and sends only the blocks it couldn't read
@@ -102,21 +116,53 @@ export class ParseExamUploadUseCase {
     userId: string,
     provaText: string,
     allowLlm: boolean,
+    progress?: ExamParsingProgress,
   ): Promise<ParsedUpload> {
     const blocks = examBlocksByNumero(provaText);
     const questoes = extractExamQuestions(provaText);
-    if (blocks.size === 0 || questoes.length < blocks.size * DETERMINISTIC_CONFIDENCE) {
-      return allowLlm ? this.parseWithLlm(userId, provaText) : { tituloSugerido: null, questoes };
-    }
+    if (!allowLlm) return { tituloSugerido: null, questoes };
+    const confident = blocks.size > 0 && questoes.length >= blocks.size * DETERMINISTIC_CONFIDENCE;
     const missing = [...blocks.keys()].filter((n) => !questoes.some((q) => q.numero === n));
-    if (missing.length === 0 || !allowLlm) return { tituloSugerido: null, questoes };
-    const recovered = await this.parseWithLlm(userId, surgicalText(blocks, missing));
-    return { tituloSugerido: null, questoes: mergeQuestoes(questoes, recovered.questoes) };
+    if (confident && missing.length === 0) return { tituloSugerido: null, questoes };
+    const text = confident ? surgicalText(blocks, missing) : provaText;
+    const recovered = await this.parseBatches(userId, text, undefined, progress);
+    return {
+      tituloSugerido: confident ? null : recovered.tituloSugerido,
+      questoes: mergeQuestoes(questoes, recovered.questoes),
+    };
   }
 
-  private async parseWithLlm(userId: string, provaText: string): Promise<ParsedUpload> {
-    const messages = buildExamParsePrompt(provaText);
-    const content = await this.llm.complete({ userId, messages, temperature: PARSE_TEMPERATURE });
+  private async parseBatches(
+    userId: string,
+    text: string,
+    answerKey?: string,
+    progress?: ExamParsingProgress,
+  ): Promise<ParsedUpload> {
+    let result: ParsedUpload = { tituloSugerido: null, questoes: [] };
+    const batches = examExtractionBatches(text);
+    reportBatchProgress(progress, 0, batches.length);
+    for (const [index, batch] of batches.entries()) {
+      const extracted = await this.parseBatch(userId, batch, answerKey, progress?.signal);
+      result = mergeBatchUpload(result, extracted);
+      reportBatchProgress(progress, index + 1, batches.length);
+    }
+    return result;
+  }
+
+  private async parseBatch(
+    userId: string,
+    batch: string,
+    answerKey?: string,
+    signal?: AbortSignal,
+  ): Promise<ParsedUpload> {
+    signal?.throwIfAborted();
+    const messages = buildExamParsePrompt(batch, answerKey);
+    const content = await this.llm.complete({
+      userId,
+      messages,
+      temperature: PARSE_TEMPERATURE,
+      signal,
+    });
     return parseExamResponse(content);
   }
 
@@ -135,6 +181,42 @@ export class ParseExamUploadUseCase {
       return upload;
     }
   }
+}
+
+function reportBatchProgress(
+  progress: ExamParsingProgress | undefined,
+  completed: number,
+  total: number,
+): void {
+  progress?.report({ stage: 'processing', step: 'batches', completed, total });
+}
+
+function mergeBatchUpload(previous: ParsedUpload, next: ParsedUpload): ParsedUpload {
+  return {
+    tituloSugerido: previous.tituloSugerido ?? next.tituloSugerido,
+    questoes: mergeQuestoes(previous.questoes, next.questoes),
+  };
+}
+
+function reportMissingQuestions(text: string, upload: ParsedUpload): ParsedUpload {
+  const found = new Set(upload.questoes.map((question) => question.numero));
+  const missing = [...examBlocksByNumero(text).keys()].filter((number) => !found.has(number));
+  return missing.length > 0 ? { ...upload, missingQuestionNumbers: missing } : upload;
+}
+
+function mergeWithAnswerKey(
+  parsed: ParsedUpload | null,
+  recovered: ParsedUpload,
+  gabaritos: Map<number, string>,
+): ParsedUpload {
+  const inferred = new Map(
+    recovered.questoes.map((question) => [question.numero, question.gabarito]),
+  );
+  const verified = new Map([...inferred, ...gabaritos]);
+  return {
+    ...recovered,
+    questoes: applyGabarito(mergeQuestoes(parsed?.questoes ?? [], recovered.questoes), verified),
+  };
 }
 
 // Upper bound for figure extraction; past it we keep the (already parsed) text.

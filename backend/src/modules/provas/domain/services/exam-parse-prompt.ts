@@ -1,10 +1,5 @@
 import type { ExamLlmMessage } from '../ports/exam-llm';
 
-// Hard caps on how much document text we feed the model, mirroring the original
-// limits: the exam carries the questions (12k), the answer key is terse (4k).
-const PROVA_CHAR_LIMIT = 12000;
-const GABARITO_CHAR_LIMIT = 4000;
-
 const JSON_FORMAT = `Retorne JSON exatamente neste formato:
 {
   "tituloSugerido": "Nome da prova ou null",
@@ -52,6 +47,8 @@ Regras importantes:
 - Inclua todas as questões na ordem em que aparecem
 - Se uma questão não tiver gabarito correspondente, use "?" como gabarito
 - Preserve o enunciado completo, incluindo dados de contexto se houver
+- Copie o texto fielmente, preserve listas e parágrafos, e mantenha o número impresso da questão
+- Ignore fragmentos de questões sem número ou sem enunciado completo
 - Normalize as letras das alternativas para maiúsculas (A, B, C, D)
 - Ignore cabeçalhos, instruções gerais e rodapés — apenas as questões`;
 
@@ -75,21 +72,23 @@ Regras importantes:
 - Inclua todas as questões na ordem em que aparecem
 - Use sempre "?" no campo gabarito (não há gabarito para cruzar)
 - Preserve o enunciado completo, incluindo dados de contexto se houver
+- Copie o texto fielmente, preserve listas e parágrafos, e mantenha o número impresso da questão
+- Ignore fragmentos de questões sem número ou sem enunciado completo
 - Normalize as letras das alternativas para maiúsculas (A, B, C, D)
 - Ignore cabeçalhos, instruções gerais e rodapés — apenas as questões`;
 
 /**
  * Builds the LLM prompt that extracts questions from an exam. With an answer key,
  * it cross-references it to fill each gabarito; without one, every gabarito is
- * left as "?" for the user to complete. Truncates each text to its char budget.
+ * left as "?" for the user to complete. Each call receives a full extraction batch.
  * @example buildExamParsePrompt('Questão 1...', 'Gabarito: 1-C')
  * @example buildExamParsePrompt('Questão 1...') // sem gabarito
  */
 export function buildExamParsePrompt(provaText: string, gabaritoText?: string): ExamLlmMessage[] {
-  const prova = `=== PROVA ===\n${provaText.slice(0, PROVA_CHAR_LIMIT)}`;
+  const prova = `=== PROVA ===\n${provaText}`;
   if (gabaritoText === undefined) {
     return [{ role: 'user', content: `${INSTRUCTIONS_NO_GABARITO}\n\n${prova}` }];
   }
-  const gabarito = `=== GABARITO ===\n${gabaritoText.slice(0, GABARITO_CHAR_LIMIT)}`;
+  const gabarito = `=== GABARITO ===\n${gabaritoText}`;
   return [{ role: 'user', content: `${INSTRUCTIONS}\n\n${prova}\n\n${gabarito}` }];
 }

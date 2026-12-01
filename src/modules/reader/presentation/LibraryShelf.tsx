@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
 import { BookOpenIcon, ArrowUpRightIcon } from "lucide-react";
 import { desktop } from "@/lib/vault-bridge";
-import { drawPdfCover, openLocalPdf } from "../infra/pdf-reader";
+import { drawPdfCover, openLocalPdf } from "@/lib/pdf-reader";
 
 export interface LibraryFile { path: string; name: string }
 type CoverQueue = RefObject<Promise<void>>;

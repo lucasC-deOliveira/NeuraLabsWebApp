@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { archiveImportedExam } from "@/lib/exam-originals";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -106,6 +107,7 @@ export function CreateNodeModal({ open, onOpenChange, grafoId, parentIds = NO_PA
   // "reading" = IA lendo o edital; "saving" = gravando os nós/vínculos no grafo.
   const [editalPhase, setEditalPhase] = useState<"reading" | "saving">("reading");
   const [parsedQuestoes, setParsedQuestoes] = useState<ParsedQuestao[]>([]);
+  const sourceQuestions = useRef<ParsedQuestao[]>([]);
   const [parsedTitulo, setParsedTitulo] = useState<string>("");
   const [conceitosByQuestao, setConceitosByQuestao] = useState<Record<number, ConceitoPickerEntry[]>>({});
   const [conceitosLoading, setConceitosLoading] = useState(false);
@@ -281,12 +283,18 @@ export function CreateNodeModal({ open, onOpenChange, grafoId, parentIds = NO_PA
 
   const submitProvaSave = async (): Promise<void> => {
     if (!parsedTitulo.trim()) return void toast.error("Informe o título da prova");
+    if (!provaFile) return void toast.error("Selecione o arquivo da prova");
     if (parsedQuestoes.some((q) => !q.gabarito || q.gabarito === "?")) {
       return void toast.error("Informe a alternativa correta de todas as questões");
     }
     setLoading(true);
     try {
-      const { provaId } = await graphHttp.createProvaFromParsed({ titulo: parsedTitulo.trim(), questoes: questoesComConceitos(), grafoId });
+      const questions = questoesComConceitos();
+      const saved = await graphHttp.createProvaFromParsed({ titulo: parsedTitulo.trim(), questoes: questions, grafoId });
+      const stems = new Map(sourceQuestions.current.map((question) => [question.numero, question]));
+      await archiveImportedExam(saved, provaFile, gabaritoFile, questions.map((question) => stems.get(question.numero) ?? question))
+        .catch(() => toast.error("A prova foi criada, mas os arquivos originais não puderam ser guardados."));
+      const { provaId } = saved;
       await graphHttp.addProvaToGraph(grafoId, provaId);
       await attachEditalIfAny(provaId).catch(() => toast.error("Prova criada, mas falhou ao anexar o edital."));
       toast.success(`Prova criada com ${parsedQuestoes.length} questões e adicionada ao grafo!`);
@@ -333,6 +341,7 @@ export function CreateNodeModal({ open, onOpenChange, grafoId, parentIds = NO_PA
     setLoading(true);
     try {
       const result = await graphHttp.parseProvaUpload(provaFile, gabaritoFile, aiConfig.aiExtraction);
+      sourceQuestions.current = result.questoes;
       setParsedQuestoes(result.questoes);
       setParsedTitulo(result.tituloSugerido ?? "");
       setProvaUploadStep("review");

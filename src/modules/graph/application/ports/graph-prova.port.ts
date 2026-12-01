@@ -1,3 +1,4 @@
+import type { ImportedExamResult } from "@contracts/exam-originals";
 // Port (application boundary) for the exam (prova) upload/parse flow. Only infra/
 // implements it (ACL over @/lib/provas-api). DTOs mirror the provas-api shapes but
 // live here so application/presentation don't import @/lib/*-api.
@@ -145,7 +146,7 @@ export interface GraphProvaPort {
     titulo: string;
     questoes: ParsedQuestao[];
     grafoId?: string;
-  }): Promise<{ provaId: string }>;
+  }): Promise<ImportedExamResult>;
   getProva(provaId: string): Promise<ProvaDetailView | null>;
   // Persiste uma tentativa de quiz (score + respostas por questão). N por prova.
   recordProvaAttempt(provaId: string, attempt: ProvaAttemptDraft): Promise<{ id: string }>;

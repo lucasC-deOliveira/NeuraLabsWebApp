@@ -52,6 +52,11 @@ describe('extractExamQuestions (ENEM real)', () => {
 });
 
 describe('countExamQuestions', () => {
+  it('keeps the stem when it begins on the same line as the question number', () => {
+    const text = 'QUESTÃO 13 — Qual é o resultado?\nA) Um\nB) Dois\nC) Três\nD) Quatro\nE) Cinco';
+    expect(extractExamQuestions(text)[0]?.enunciado).toBe('Qual é o resultado?');
+  });
+
   it('counts the question markers', () => {
     expect(countExamQuestions('QUESTÃO 1 ...\nQUESTÃO 2 ...')).toBe(2);
     expect(countExamQuestions('sem marcadores')).toBe(0);

@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { useExamOriginalActions } from "@/components/exam-original-view";
 import { Badge } from "@/components/ui/badge";
 import { Loader2Icon, CheckCircle2Icon } from "lucide-react";
 import { toast } from "sonner";
@@ -63,7 +64,11 @@ function EnunciadoFiguras({ imagens }: { imagens: ProvaQuestaoView["imagens"] })
   );
 }
 
-function ProvaQuestaoCard({ questao, numero }: { questao: ProvaQuestaoView; numero: number }) {
+function ProvaQuestaoCard({ questao, numero, source }: {
+  questao: ProvaQuestaoView;
+  numero: number;
+  source: ReactNode;
+}) {
   const isVF = questao.tipo === "VERDADEIRO_FALSO";
   return (
     <div className="rounded-lg border bg-card p-3 space-y-2">
@@ -75,6 +80,7 @@ function ProvaQuestaoCard({ questao, numero }: { questao: ProvaQuestaoView; nume
             {questao.conceitoNome && <Badge variant="outline" className="text-[10px] text-zinc-500">{questao.conceitoNome}</Badge>}
           </div>
           <p className="text-sm font-medium leading-snug">{questao.enunciado}</p>
+          {source}
           <EnunciadoFiguras imagens={questao.imagens} />
         </div>
       </div>
@@ -93,6 +99,7 @@ export function ViewProvaModal({ open, onOpenChange, provaId, studyPort }: ViewP
 
   // Reset during render (react-hooks v7 forbids synchronous setState in the effect body).
   const loadKey = open && provaId ? provaId : "";
+  const originals = useExamOriginalActions(loadKey);
   if (loadKey !== prevKey) {
     setPrevKey(loadKey);
     if (loadKey) { setLoading(true); setProva(null); }
@@ -130,12 +137,16 @@ export function ViewProvaModal({ open, onOpenChange, provaId, studyPort }: ViewP
           )}
         </DialogHeader>
 
+        {originals.documents}
+
         {loading ? (
           <div className="flex justify-center py-10"><Loader2Icon className="size-5 animate-spin" /></div>
         ) : (
           prova && (
             <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-1">
-              {prova.questoes.map((q, i) => <ProvaQuestaoCard key={q.id} questao={q} numero={i + 1} />)}
+              {prova.questoes.map((q, i) => (
+                <ProvaQuestaoCard key={q.id} questao={q} numero={i + 1} source={originals.questionSource(q.id)} />
+              ))}
             </div>
           )
         )}

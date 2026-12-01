@@ -16,10 +16,13 @@ export class CreateProvaFromParsedUseCase {
     private readonly graphWriter?: QuestaoGraphWriter,
   ) {}
 
-  async execute(userId: string, input: CreateProvaFromParsedInput): Promise<{ provaId: string }> {
+  async execute(
+    userId: string,
+    input: CreateProvaFromParsedInput,
+  ): Promise<{ provaId: string; questaoIds: string[] }> {
     const { provaId, questaoIds } = await this.repo.createFromParsed(userId, input);
     await this.linkToGrafo(userId, input, questaoIds);
-    return { provaId };
+    return { provaId, questaoIds };
   }
 
   private async linkToGrafo(

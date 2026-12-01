@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, GatewayTimeoutException, Injectable } from '@nestjs/common';
 import { OpenAI } from 'openai';
 import { ResolveAiConfigUseCase } from '../../../settings/application/use-cases/resolve-ai-config.use-case';
 import type { ExamLlmMessage, ExamLlmPort, ExamLlmRequest } from '../../domain/ports/exam-llm';
@@ -15,7 +15,10 @@ export interface ChatParams {
 export interface ChatClient {
   chat: {
     completions: {
-      create(params: ChatParams): Promise<{
+      create(
+        params: ChatParams,
+        options?: { signal: AbortSignal },
+      ): Promise<{
         choices: Array<{ message: { content: string | null } | null }>;
         usage?: RawUsage;
       }>;
@@ -39,18 +42,31 @@ export class OpenAiExamLlmAdapter implements ExamLlmPort {
     if (!cfg.apiKey)
       throw new BadRequestException('API key não configurada. Configure em Configurações.');
     const client = this.createClient({ apiKey: cfg.apiKey, baseURL: cfg.baseUrl });
-    const response = await client.chat.completions.create({
+    const params: ChatParams = {
       model: cfg.model,
       temperature: request.temperature ?? DEFAULT_TEMPERATURE,
       response_format: { type: 'json_object' },
       messages: request.messages,
-    });
+    };
+    const completion = request.signal
+      ? client.chat.completions.create(params, { signal: request.signal })
+      : client.chat.completions.create(params);
+    const response = await completion.catch(handleExamProviderError);
     this.tokens?.record(request.userId, response.usage);
     return response.choices[0]?.message?.content ?? '';
   }
 
   // Seam for tests; production builds a real OpenAI client.
   protected createClient(config: { apiKey: string; baseURL: string }): ChatClient {
-    return new OpenAI(config) as unknown as ChatClient;
+    return new OpenAI({ ...config, timeout: 120_000, maxRetries: 0 }) as unknown as ChatClient;
   }
+}
+
+function handleExamProviderError(error: unknown): never {
+  if (error instanceof OpenAI.APIConnectionTimeoutError) {
+    throw new GatewayTimeoutException(
+      'O provedor de IA demorou mais de 2 minutos em um lote de questões.',
+    );
+  }
+  throw error;
 }

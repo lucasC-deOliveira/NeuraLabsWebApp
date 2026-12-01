@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld("neuralabs", {
   isDesktop: true,
   getApiUrl: () => ipcRenderer.invoke("neuralabs:get-api-url"),
   setApiUrl: (url) => ipcRenderer.invoke("neuralabs:set-api-url", url),
+  dockPomodoroWidget: (side) => ipcRenderer.invoke("neuralabs:dock-pomodoro-widget", side),
   claudeCode: {
     getConfig: () => ipcRenderer.invoke("neuralabs:get-claude-code-config"),
     setEnabled: (enabled, savedConfig) =>
@@ -45,6 +46,10 @@ contextBridge.exposeInMainWorld("neuralabs", {
     checkModified: (dir, since) => ipcRenderer.invoke("vault:check-modified", { dir, since }),
     readFile: (dir, relPath) => ipcRenderer.invoke("vault:read-file", { dir, relPath }),
     listLibraryPdfs: () => ipcRenderer.invoke("vault:list-library-pdfs"),
+    saveExamOriginals: (id, originals) => ipcRenderer.invoke("vault:save-exam-originals", id, originals),
+    readExamIndex: (id) => ipcRenderer.invoke("vault:read-exam-index", id),
+    readExamOriginal: (id, kind) => ipcRenderer.invoke("vault:read-exam-original", id, kind),
+    openExamWord: (id, kind) => ipcRenderer.invoke("vault:open-exam-word", id, kind),
     importLibraryPdf: () => ipcRenderer.invoke("vault:import-library-pdf"),
     readLibraryPdf: (relative) => ipcRenderer.invoke("vault:read-library-pdf", relative),
     loadReaderOcr: (relative) => ipcRenderer.invoke("vault:load-reader-ocr", relative),

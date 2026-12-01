@@ -22,6 +22,7 @@ interface Block {
 interface BlockBounds {
   numero: number;
   start: number;
+  headerEnd: number;
   end: number;
 }
 
@@ -29,10 +30,12 @@ function blockBounds(text: string): BlockBounds[] {
   const marks = [...text.matchAll(QUESTION_MARKER)].map((m) => ({
     numero: Number(m[1]),
     start: m.index,
+    headerEnd: m.index + m[0].length,
   }));
   return marks.map((m, i) => ({
     numero: m.numero,
     start: m.start,
+    headerEnd: m.headerEnd,
     end: i + 1 < marks.length ? marks[i + 1].start : text.length,
   }));
 }
@@ -40,7 +43,10 @@ function blockBounds(text: string): BlockBounds[] {
 function splitIntoBlocks(text: string): Block[] {
   return blockBounds(text).map((b) => ({
     numero: b.numero,
-    lines: text.slice(b.start, b.end).split('\n').slice(1),
+    lines: text
+      .slice(b.headerEnd, b.end)
+      .replace(/^[ \t]*[.:)\-–—]?[ \t]*/, '')
+      .split('\n'),
   }));
 }
 

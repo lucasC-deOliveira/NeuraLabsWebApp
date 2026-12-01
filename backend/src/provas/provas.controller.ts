@@ -1,4 +1,5 @@
 import { ZodBody } from '../common/zod-body.decorator';
+import { maxFileMiB } from '../../../contracts/exam-upload-limits.json';
 import {
   createEditalContract,
   createProvaContract,
@@ -37,6 +38,7 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import { streamExamUpload } from './exam-upload-stream';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { CreateProvaUseCase } from '../modules/provas/application/use-cases/create-prova.use-case';
@@ -90,14 +92,15 @@ export class ProvasController {
         { name: 'gabarito', maxCount: 1 },
       ],
       {
-        limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB por arquivo
+        // Busboy stops as soon as the byte limit is reached.
+        limits: { fileSize: maxFileMiB * 1024 ** 2 + 1 },
       },
     ),
   )
   parseUpload(
     @CurrentUser() userId: string,
     @UploadedFiles() files: { prova?: Express.Multer.File[]; gabarito?: Express.Multer.File[] },
-    @Body() body: { aiExtraction?: string },
+    @Body() body: { aiExtraction?: string; progress?: string },
   ) {
     const provaFile = files?.prova?.[0];
     const gabaritoFile = files?.gabarito?.[0];
@@ -107,6 +110,11 @@ export class ProvasController {
     const allowLlm = body?.aiExtraction !== 'false';
     // Gabarito is optional: without it, every question comes back with gabarito "?"
     // for the user to fill in manually.
+    if (body?.progress === 'stream') {
+      return streamExamUpload((progress) =>
+        this.parseExamUpload.execute(userId, provaFile, gabaritoFile, allowLlm, progress),
+      );
+    }
     return this.parseExamUpload.execute(userId, provaFile, gabaritoFile, allowLlm);
   }
 

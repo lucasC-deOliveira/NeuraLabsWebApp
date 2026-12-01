@@ -37,6 +37,7 @@ export interface VaultGraphFolder {
 }
 
 import type { BookGraphIndex, BookGraphSource } from "@contracts/book-graph-source";
+import type { ExamOriginalFile, ExamOriginalIndex, ExamOriginalKind, ExamOriginals } from "@contracts/exam-originals";
 import type { ReaderExplanation, SavedReaderExplanation } from "@contracts/reader-explanation";
 
 export interface VaultBookGraphWrite {
@@ -63,10 +64,13 @@ export interface VaultStudyWrite {
   next: string;
 }
 
+export type PomodoroDockSide = "bottom" | "top" | "left" | "right";
+
 interface NeuralabsBridge {
   isDesktop: boolean;
   getApiUrl: () => Promise<string>;
   setApiUrl: (url: string) => Promise<{ ok: boolean }>;
+  dockPomodoroWidget: (side: PomodoroDockSide) => Promise<boolean>;
   claudeCode: {
     getConfig: () => Promise<ClaudeCodeConfigResult>;
     setEnabled: (
@@ -98,6 +102,10 @@ interface NeuralabsBridge {
     checkModified: (dir: string, since: string) => Promise<{ count: number; files: string[] }>;
     readFile: (dir: string, relPath: string) => Promise<string | null>;
     listLibraryPdfs: () => Promise<{ path: string; name: string }[]>;
+    saveExamOriginals: (id: string, originals: ExamOriginals) => Promise<void>;
+    readExamIndex: (id: string) => Promise<ExamOriginalIndex | null>;
+    readExamOriginal: (id: string, kind: ExamOriginalKind) => Promise<ExamOriginalFile | null>;
+    openExamWord: (id: string, kind: ExamOriginalKind) => Promise<boolean>;
     importLibraryPdf: () => Promise<{ path: string; name: string } | null>;
     readLibraryPdf: (relative: string) => Promise<Uint8Array>;
     loadReaderOcr: (relative: string) => Promise<ReaderOcrCache>;
@@ -138,6 +146,7 @@ function required(): NeuralabsBridge {
 export const desktop = {
   getApiUrl: () => required().getApiUrl(),
   setApiUrl: (url: string) => required().setApiUrl(url),
+  dockPomodoroWidget: (side: PomodoroDockSide) => required().dockPomodoroWidget(side),
   claudeCode: {
     getConfig: () => required().claudeCode.getConfig(),
     setEnabled: (enabled: boolean, savedConfig?: SavedApiConfig) =>
@@ -153,6 +162,10 @@ export const desktop = {
     listGraphFolders: () => required().vault.listGraphFolders(),
     writeBookGraph: (update: VaultBookGraphWrite) => required().vault.writeBookGraph(update),
     readBookGraphPage: (graphId: string, page: number) => required().vault.readBookGraphPage(graphId, page),
+    saveExamOriginals: (id: string, originals: ExamOriginals) => required().vault.saveExamOriginals(id, originals),
+    readExamIndex: (id: string) => required().vault.readExamIndex(id),
+    readExamOriginal: (id: string, kind: ExamOriginalKind) => required().vault.readExamOriginal(id, kind),
+    openExamWord: (id: string, kind: ExamOriginalKind) => required().vault.openExamWord(id, kind),
     listReaderExplanations: (book: string, page: number) => required().vault.listReaderExplanations(book, page),
     saveReaderExplanation: (book: string, page: number, explanation: ReaderExplanation) => required().vault.saveReaderExplanation(book, page, explanation),
     listExamAttempts: (dir: string) => required().vault.listExamAttempts?.(dir) ?? null,

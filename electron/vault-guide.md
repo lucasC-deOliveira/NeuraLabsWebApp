@@ -25,6 +25,7 @@ Use `.neuralabs-legacy/` como backup. Priorize os arquivos do PARA da raiz para 
 ## Bibliografia
 
 - Guarde livros, artigos e outros documentos bibliográficos em `Resources/Bibliografia/Arquivos/`. Mantenha provas, simulados e gabaritos em `Resources/provas/`.
+- Para provas importadas pelo app, consulte `Resources/provas/<id-da-prova>/`. A pasta contém os documentos originais e o índice `.sources.json`, com as páginas do PDF localizadas por ID de questão.
 - Crie uma ficha Markdown por obra em `Resources/Bibliografia/Fichas/`, com o título, os dados bibliográficos disponíveis e um link para o arquivo original.
 - Nas notas de literatura, aponte para a ficha e indique a página, seção ou capítulo usado. Nas notas permanentes, aponte para as notas de literatura ou fichas que sustentam a ideia.
 - Ao consultar uma referência, siga o percurso do índice do grafo até a nota, a ficha e o documento original. Reutilize a ficha e o arquivo existentes quando a obra servir a mais de um grafo.

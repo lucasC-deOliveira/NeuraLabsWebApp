@@ -27,7 +27,7 @@ export function GradeGrid({ onGrade, schedule = null }: GradeGridProps) {
   const now = new Date();
 
   return (
-    <div className="grid grid-cols-4 gap-2">
+    <div data-study-grades="" className="grid grid-cols-4 gap-2">
       {GRADE_BUTTONS.map(({ grade, label, className }) => (
         <button
           key={grade}

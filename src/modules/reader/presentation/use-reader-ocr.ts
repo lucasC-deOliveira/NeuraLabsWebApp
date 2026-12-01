@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { desktop } from "@/lib/vault-bridge";
 import type { ReaderOcrCache, ReaderOcrLanguage, ReaderOcrPage } from "@contracts/reader-ocr";
-import { renderReaderOcrImage, type LocalPdf } from "../infra/pdf-reader";
+import { renderReaderOcrImage, type LocalPdf } from "@/lib/pdf-reader";
 import { recognizeReaderBook } from "../application/recognize-reader-book";
 
 type OcrState = {

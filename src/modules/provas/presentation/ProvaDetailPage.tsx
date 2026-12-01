@@ -2,6 +2,7 @@
 
 import { PageContainer } from "@/components/page-container";
 import { PageHeader } from "@/components/page-header/PageHeader";
+import { useExamOriginalActions } from "@/components/exam-original-view";
 import { VerNoGrafo } from "@/components/graph/VerNoGrafo";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -38,7 +39,9 @@ const numeroDaProva = (pq: ProvaQuestaoItem): number => pq.ordem + 1;
 export function ProvaDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { prova, loading, erro } = useProvaDetail(id ?? "");
+  const examId = id ?? "";
+  const { prova, loading, erro } = useProvaDetail(examId);
+  const originals = useExamOriginalActions(examId);
   const [tab, setTab] = useState<Tab>("questoes");
   const [showGabarito, setShowGabarito] = useState(false);
   const [criteria, setCriteria] = useState<ProvaQuestaoCriteria>(DEFAULT_PROVA_QUESTAO_CRITERIA);
@@ -107,6 +110,8 @@ export function ProvaDetailPage() {
         actions={<VerNoGrafo tipo="PROVA" refId={id} />}
       />
 
+      {originals.documents}
+
       {/* Tabs */}
       <div className="flex gap-1 p-1 rounded-lg bg-muted mb-6">
         <button
@@ -165,6 +170,7 @@ export function ProvaDetailPage() {
                 numero={numeroDaProva(pq)}
                 showGabarito={showGabarito}
                 onSelectTag={selectTag}
+                source={originals.questionSource(pq.id)}
               />
             ))}
           </>
@@ -183,6 +189,7 @@ export function ProvaDetailPage() {
                   numero={numeroDaProva(pq)}
                   showGabarito={true}
                   onSelectTag={selectTag}
+                  source={originals.questionSource(pq.id)}
                 />
               ))}
             </div>

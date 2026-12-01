@@ -91,10 +91,10 @@ class StubExtractor implements DocumentTextExtractor {
 
 class FakeExamLlm implements ExamLlmPort {
   lastRequest: ExamLlmRequest | null = null;
-  constructor(private readonly response: string) {}
+  constructor(private readonly response: string | ((request: ExamLlmRequest) => string)) {}
   async complete(request: ExamLlmRequest): Promise<string> {
     this.lastRequest = request;
-    return this.response;
+    return typeof this.response === 'function' ? this.response(request) : this.response;
   }
 }
 
@@ -169,7 +169,7 @@ describe('provas use-cases', () => {
         'u1',
         fromParsedInput,
       ),
-    ).toEqual({ provaId: 'parsed-id' });
+    ).toEqual({ provaId: 'parsed-id', questaoIds: [] });
   });
 
   it('links questions into the target graph using their confirmed concepts', async () => {
@@ -288,6 +288,27 @@ describe('provas use-cases', () => {
     expect(llm.lastRequest?.temperature).toBe(0.1);
     expect(llm.lastRequest?.messages[0].content).toContain('text:prova.txt');
     expect(llm.lastRequest?.messages[0].content).toContain('text:gab.txt');
+  });
+
+  it('extracts later batches and reports a question the model omitted', async () => {
+    const blocks = Array.from(
+      { length: 24 },
+      (_, index) => `QUESTÃO ${index + 1}\n${`Texto da questão ${index + 1}. `.repeat(40)}`,
+    );
+    const llm = new FakeExamLlm(({ messages }) => {
+      const questoes = [...messages[0].content.matchAll(/QUESTÃO (\d+)/g)]
+        .map((match) => Number(match[1]))
+        .filter((numero) => numero !== 13)
+        .map((numero) => ({ numero, enunciado: `Texto da questão ${numero}.` }));
+      return JSON.stringify({ questoes });
+    });
+    const result = await new ParseExamUploadUseCase(
+      new StubExtractor(blocks.join('\n')),
+      llm,
+    ).execute('u1', file('prova.txt'));
+    expect(result.questoes).toHaveLength(23);
+    expect(result.questoes.at(-1)?.numero).toBe(24);
+    expect(result.missingQuestionNumbers).toEqual([13]);
   });
 
   it('fills gabaritos from a deterministic answer key without calling the LLM', async () => {

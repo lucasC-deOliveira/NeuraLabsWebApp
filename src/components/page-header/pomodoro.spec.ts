@@ -61,4 +61,9 @@ describe("tick", () => {
   it("never leaves a cycle stuck at zero", () => {
     expect(tick({ cycle: "work", secondsLeft: 0 }).secondsLeft).toBe(REST_SECONDS);
   });
+
+  it("catches up across cycle boundaries after the main window was in the background", () => {
+    expect(tick({ cycle: "work", secondsLeft: 10 }, 25)).toEqual({ cycle: "rest", secondsLeft: 285 });
+    expect(tick({ cycle: "work", secondsLeft: 10 }, 1810)).toEqual({ cycle: "rest", secondsLeft: 300 });
+  });
 });

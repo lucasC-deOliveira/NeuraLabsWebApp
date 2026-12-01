@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DeckReadingDialog } from "./DeckReadingDialog";
 import { Loader2Icon, ChevronRightIcon } from "lucide-react";
 import { graphHttp } from "@/modules/graph/infra/http";
 import type { DeckStudyCard, DeckForStudy } from "@/modules/graph/application/ports/graph-deck.port";
@@ -100,34 +100,32 @@ export function ViewDeckModal({ open, onOpenChange, baralhoId, grafoId, grafoNom
     });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg flex max-h-[85dvh] flex-col overflow-hidden gap-0">
+    <Dialog open={open} onOpenChange={onOpenChange} disablePointerDismissal>
+      <DeckReadingDialog header={
         <DialogHeader className="shrink-0">
           <DialogTitle className="truncate">{titulo || "Baralho"}</DialogTitle>
           <DialogDescription>
             {cards.length === 1 ? "1 flashcard" : `${cards.length} flashcards`} — clique para ver o conteúdo.
           </DialogDescription>
         </DialogHeader>
-
-        <div className="min-h-0 flex-1 overflow-y-auto py-4">
-          {loading ? (
-            <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
-              <Loader2Icon className="size-4 animate-spin" />
-              Carregando...
-            </div>
-          ) : cards.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">
-              Este baralho não tem flashcards.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {cards.map((card) => (
-                <DeckCard key={card.id} card={card} isOpen={expanded.has(card.id)} onToggle={() => toggle(card.id)} />
-              ))}
-            </div>
-          )}
-        </div>
-      </DialogContent>
+      }>
+        {loading ? (
+          <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
+            <Loader2Icon className="size-4 animate-spin" />
+            Carregando...
+          </div>
+        ) : cards.length === 0 ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">
+            Este baralho não tem flashcards.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {cards.map((card) => (
+              <DeckCard key={card.id} card={card} isOpen={expanded.has(card.id)} onToggle={() => toggle(card.id)} />
+            ))}
+          </div>
+        )}
+      </DeckReadingDialog>
     </Dialog>
   );
 }

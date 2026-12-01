@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
+import type { ReactNode } from "react";
 import { CheckCircle2Icon, CircleIcon, KeyIcon } from "lucide-react";
 import { ConceptTags, type ConceptTagSelection } from "@/components/concept-tags";
 import type { ProvaQuestaoItem } from "../../domain/prova.types";
@@ -10,13 +11,14 @@ const TIPO_LABEL: Record<string, string> = {
   MULTIPLA_ESCOLHA: "Múltipla escolha",
 };
 
-export function ProvaQuestaoCard({ pq, numero, showGabarito, onSelectTag }: {
+export function ProvaQuestaoCard({ pq, numero, showGabarito, onSelectTag, source }: {
   pq: ProvaQuestaoItem;
   // O número da prova (ordem + 1), não a posição na tela: com filtro ou paginação
   // a questão 47 continua sendo a 47.
   numero: number;
   showGabarito: boolean;
   onSelectTag: (selection: ConceptTagSelection) => void;
+  source?: ReactNode;
 }) {
   return (
     <div className="rounded-lg border bg-card p-4 space-y-3">
@@ -33,7 +35,8 @@ export function ProvaQuestaoCard({ pq, numero, showGabarito, onSelectTag }: {
                 — e são clicáveis, viram filtro. */}
             <ConceptTags tags={pq.conceitosConectados} onSelect={onSelectTag} />
           </div>
-          <p className="text-sm font-medium leading-snug">{pq.enunciado}</p>
+          <p className="whitespace-pre-wrap break-words text-sm font-medium leading-snug">{pq.enunciado}</p>
+          {source}
         </div>
       </div>
 

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { LibraryShelf } from "./LibraryShelf";
 
-vi.mock("../infra/pdf-reader", () => ({ drawPdfCover: vi.fn(), openLocalPdf: vi.fn() }));
+vi.mock("@/lib/pdf-reader", () => ({ drawPdfCover: vi.fn(), openLocalPdf: vi.fn() }));
 
 describe("LibraryShelf", () => {
   it("opens the selected book by its vault path", async () => {

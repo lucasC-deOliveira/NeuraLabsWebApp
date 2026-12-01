@@ -3,7 +3,9 @@
 // página fala com o backend NestJS via JWT. O backend é configurável (config.json)
 // e o app hospeda o VAULT: operações de sistema de arquivos (ler/gravar .md) via
 // IPC, para edição externa (Obsidian/Claude Code) e sync manual Pull/Push.
-const { app, BrowserWindow, shell, dialog, ipcMain, Menu } = require("electron");
+const { app, BrowserWindow, shell, dialog, ipcMain, Menu, screen } = require("electron");
+const { widgetOpenOptions, isWidgetFrame } = require("./study-widget-window");
+const { createWidgetDocking } = require("./widget-docking");
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
@@ -13,6 +15,7 @@ const { spawn, exec, execSync } = require("child_process");
 const { readVaultStudy, writeVaultStudy, replaceVaultFile } = require("./vault-study-store");
 const { installVaultAgentSkills } = require("./vault-agent-skills");
 const { listLibraryPdfs, readLibraryPdf, importLibraryPdf } = require("./vault-library-pdfs");
+const { saveExamOriginals, readExamIndex, readExamOriginal, examWordPath } = require("./vault-exam-originals");
 const { loadReaderOcr, saveReaderOcr } = require("./reader-ocr");
 const { saveReaderMarkdown } = require("./reader-markdown");
 const { listReaderTranscriptions, readReaderTranscription, readReaderTranscriptionImage, trashReaderTranscription } = require("./reader-transcriptions");
@@ -39,6 +42,7 @@ const DEFAULT_API_URL = process.env.NEURALABS_API_URL || "http://127.0.0.1:3001/
 const PARA_FOLDERS = ["Projects", "Areas", "Resources", "Archives"];
 
 let mainWindow = null;
+const widgetDocking = createWidgetDocking((bounds) => screen.getDisplayMatching(bounds).workArea);
 let codexProxy = null;
 let codexStarting = false;
 
@@ -269,10 +273,21 @@ function createWindow() {
     },
   });
   mainWindow.once("ready-to-show", () => mainWindow.show());
-  mainWindow.webContents.setWindowOpenHandler(({ url: target }) => {
+  mainWindow.webContents.setWindowOpenHandler(({ url: target, frameName }) => {
+    const widget = widgetOpenOptions(target, frameName);
+    if (widget) return widget;
+    if (isWidgetFrame(frameName)) return { action: "deny" };
     if (target.startsWith("http://127.0.0.1") || target.startsWith("http://localhost")) return { action: "allow" };
     shell.openExternal(target);
     return { action: "deny" };
+  });
+  mainWindow.webContents.on("did-create-window", (child, { frameName }) => {
+    if (!isWidgetFrame(frameName)) return;
+    if (frameName === "neuralabs-study-widget") widgetDocking.trackStudy(child);
+    if (frameName === "neuralabs-pomodoro-widget") widgetDocking.trackTimer(child);
+    child.removeMenu();
+    child.webContents.on("will-navigate", (event) => event.preventDefault());
+    child.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   });
   mainWindow.on("closed", () => { mainWindow = null; });
 }
@@ -317,6 +332,9 @@ ipcMain.handle("neuralabs:set-api-url", (_e, url) => {
   if (typeof url === "string" && url.trim()) writeConfig({ apiUrl: url.trim() });
   return { ok: true };
 });
+ipcMain.handle("neuralabs:dock-pomodoro-widget", (event, side) =>
+  event.sender === mainWindow?.webContents && widgetDocking.requestDock(side),
+);
 
 // ---------------------------------------------------------------------------
 // Vault: inicialização (pastas PARA + CLAUDE.md)
@@ -546,6 +564,13 @@ ipcMain.handle("neuralabs:stop-codex-proxy", () => {
 // ---------------------------------------------------------------------------
 ipcMain.handle("vault:get-path", () => readConfig().vaultPath || null);
 ipcMain.handle("vault:list-library-pdfs", () => listLibraryPdfs(readConfig().vaultPath));
+ipcMain.handle("vault:save-exam-originals", (_event, id, originals) => saveExamOriginals(readConfig().vaultPath, id, originals));
+ipcMain.handle("vault:read-exam-index", (_event, id) => readExamIndex(readConfig().vaultPath, id));
+ipcMain.handle("vault:read-exam-original", (_event, id, kind) => readExamOriginal(readConfig().vaultPath, id, kind));
+ipcMain.handle("vault:open-exam-word", async (_event, id, kind) => {
+  const file = await examWordPath(readConfig().vaultPath, id, kind);
+  return file ? (await shell.openPath(file)) === "" : false;
+});
 ipcMain.handle("vault:import-library-pdf", async () => {
   const vault = readConfig().vaultPath;
   if (!vault) throw new Error("No vault selected. Expected a configured vault.");

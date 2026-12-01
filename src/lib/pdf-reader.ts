@@ -8,6 +8,17 @@ export interface LocalPdf {
   close(): void;
 }
 
+/** Reads physical pages in order, for example readPdfPageTexts(book, signal). */
+export async function readPdfPageTexts(book: LocalPdf, signal: AbortSignal): Promise<string[]> {
+  const pages: string[] = [];
+  for (let page = 1; page <= book.pageCount; page++) {
+    signal.throwIfAborted();
+    pages.push(await book.readPageText(page).catch(() => ""));
+  }
+  signal.throwIfAborted();
+  return pages;
+}
+
 /** Opens PDF bytes from the user vault, e.g. openLocalPdf(bytes, signal). */
 export async function openLocalPdf(bytes: Uint8Array, signal: AbortSignal): Promise<LocalPdf> {
   signal.throwIfAborted();
