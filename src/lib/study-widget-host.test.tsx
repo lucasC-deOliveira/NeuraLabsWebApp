@@ -20,12 +20,12 @@ it("copies the active color palette and neon mode and follows later theme change
   const widget = openStudyWidget(window, () => undefined);
   const widgetRoot = popup.document.documentElement;
   try {
-    expect(widgetRoot).toHaveAttribute("data-color-theme", "classic-gx");
-    expect(widgetRoot).toHaveAttribute("data-neon", "true");
+    expect(widgetRoot.getAttribute("data-color-theme")).toBe("classic-gx");
+    expect(widgetRoot.getAttribute("data-neon")).toBe("true");
     root.setAttribute("data-color-theme", "cyberpunk");
     root.removeAttribute("data-neon");
-    await waitFor(() => expect(widgetRoot).toHaveAttribute("data-color-theme", "cyberpunk"));
-    expect(widgetRoot).not.toHaveAttribute("data-neon");
+    await waitFor(() => expect(widgetRoot.getAttribute("data-color-theme")).toBe("cyberpunk"));
+    expect(widgetRoot.hasAttribute("data-neon")).toBe(false);
   } finally {
     widget?.dispose();
     open.mockRestore();
