@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld("neuralabs", {
     listExamAttempts: (dir) => ipcRenderer.invoke("vault:list-exam-attempts", dir),
     pickFolder: () => ipcRenderer.invoke("vault:pick-folder"),
     readStudy: (folder) => ipcRenderer.invoke("vault:study-read", folder),
+    translateFlashcard: (input) => ipcRenderer.invoke("flashcard:translate", input),
     writeStudy: (update) => ipcRenderer.invoke("vault:study-write", update),
     read: (dir) => ipcRenderer.invoke("vault:read", dir),
     write: (dir, files) => ipcRenderer.invoke("vault:write", { dir, files }),

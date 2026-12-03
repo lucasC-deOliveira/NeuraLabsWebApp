@@ -14,6 +14,7 @@ const { randomBytes } = require("node:crypto");
 const { CODEX_PROXY_PORT, makeCodexProxy } = require("./codex-proxy");
 const { spawn, exec, execSync } = require("child_process");
 const { readVaultStudy, writeVaultStudy, replaceVaultFile } = require("./vault-study-store");
+const { translateFlashcard, requestTranslation } = require("./flashcard-translation");
 const { installVaultAgentSkills } = require("./vault-agent-skills");
 const { listLibraryPdfs, readLibraryPdf, importLibraryPdf } = require("./vault-library-pdfs");
 const { saveExamOriginals, readExamIndex, readExamOriginal, examWordPath } = require("./vault-exam-originals");
@@ -680,6 +681,7 @@ function replaceGraphMarkdownFiles(writes) {
 ipcMain.handle("vault:replace-graph-markdown", (_event, write) => replaceGraphMarkdownFiles([write]));
 ipcMain.handle("vault:replace-graph-markdown-batch", (_event, writes) => replaceGraphMarkdownFiles(writes));
 ipcMain.handle("vault:study-read", (_event, folder) => readVaultStudy(readConfig().vaultPath, folder));
+ipcMain.handle("flashcard:translate", (_event, input) => translateFlashcard(input, requestTranslation));
 ipcMain.handle("vault:study-write", (_event, update) => writeVaultStudy(readConfig().vaultPath, update));
 
 ipcMain.handle("vault:pick-folder", async () => {
@@ -768,7 +770,8 @@ ipcMain.handle("vault:write-file", async (_e, { dir, relPath, content }) => {
   const folder = path.basename(path.dirname(full));
   const examRecord = path.extname(full) === ".json" &&
     [".neuralabs-exam-progress", ".neuralabs-exam-attempts"].includes(folder);
-  if (path.basename(full) === "_srs.json" || examRecord) replaceVaultFile(full, String(content ?? ""));
+  const translationRecord = /^\.neuralabs\/study\/translations\/[a-zA-Z0-9_-]{1,120}\.json$/.test(relPath);
+  if (path.basename(full) === "_srs.json" || examRecord || translationRecord) replaceVaultFile(full, String(content ?? ""));
   else fs.writeFileSync(full, String(content ?? ""), "utf8");
   return { ok: true };
 });

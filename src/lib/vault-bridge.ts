@@ -99,6 +99,7 @@ interface NeuralabsBridge {
     listExamAttempts?: (dir: string) => Promise<string[]>;
     pickFolder: () => Promise<string | null>;
     readStudy: (folder: string) => Promise<string | null>;
+    translateFlashcard: (input: { question: string; answer: string }) => Promise<{ question: string; answer: string }>;
     writeStudy: (update: VaultStudyWrite) => Promise<boolean>;
     read: (dir: string) => Promise<VaultFile[]>;
     write: (dir: string, files: VaultFile[]) => Promise<{ written: number }>;
@@ -188,6 +189,8 @@ export const desktop = {
     readSyncState: (dir: string) => required().vault.readSyncState(dir),
     writeSyncState: (dir: string, state: Partial<VaultSyncState>) => required().vault.writeSyncState(dir, state),
     checkModified: (dir: string, since: string) => required().vault.checkModified(dir, since),
+    canTranslateFlashcard: () => typeof required().vault.translateFlashcard === "function",
+    translateFlashcard: (input: { question: string; answer: string }) => required().vault.translateFlashcard(input),
     readFile: (dir: string, relPath: string) => required().vault.readFile(dir, relPath),
     listLibraryPdfs: () => required().vault.listLibraryPdfs(),
     importLibraryPdf: () => required().vault.importLibraryPdf(),

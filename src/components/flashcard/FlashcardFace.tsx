@@ -4,6 +4,8 @@ import { useSpeech, type SpeechControls } from "@/components/speech/useSpeech";
 import { SpeakButton } from "@/components/speech/SpeakButton";
 import { SpokenText } from "@/components/speech/SpokenText";
 import { splitFlashcardBibliography } from "./flashcard-bibliography";
+import { FlashcardLanguage } from "./FlashcardLanguage";
+import { isDesktop } from "@/lib/vault-bridge";
 
 // Face do flashcard compartilhada entre estudar/ver. As classes .fc-* são os
 // pontos de customização (presets ou CSS personalizado em CardStyleProvider);
@@ -17,17 +19,36 @@ export function FlashcardFace({
   conceito,
   showAnswer,
   speech: sharedSpeech,
+  cardId,
 }: {
   pergunta: string;
   resposta: string;
   conceito?: string | null;
   showAnswer: boolean;
+  cardId?: string;
   // Controle de fala compartilhado pela tela (ex.: sessão de estudo, para coordenar
   // com o auxílio de IA). Sem prop, o card usa a própria instância.
   speech?: SpeechControls;
 }) {
   const ownSpeech = useSpeech();
   const speech = sharedSpeech ?? ownSpeech;
+  if (!isDesktop() || !cardId || !/^[a-zA-Z0-9_-]{1,120}$/.test(cardId)) {
+    return <FlashcardText pergunta={pergunta} resposta={resposta} conceito={conceito} showAnswer={showAnswer} speech={speech} />;
+  }
+  return (
+    <FlashcardLanguage key={JSON.stringify([cardId, pergunta, resposta])} id={cardId} question={pergunta} answer={resposta} onSwitch={speech.stop}>
+      {({ question, answer }) => <FlashcardText pergunta={question} resposta={answer} conceito={conceito} showAnswer={showAnswer} speech={speech} />}
+    </FlashcardLanguage>
+  );
+}
+
+function FlashcardText({ pergunta, resposta, conceito, showAnswer, speech }: {
+  pergunta: string;
+  resposta: string;
+  conceito?: string | null;
+  showAnswer: boolean;
+  speech: SpeechControls;
+}) {
   const question = splitFlashcardBibliography(pergunta);
   const answer = showAnswer ? splitFlashcardBibliography(resposta) : null;
 

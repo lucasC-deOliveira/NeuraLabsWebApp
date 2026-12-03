@@ -136,7 +136,7 @@ function CardView({
 }) {
   return (
     <div className="space-y-4">
-      <FlashcardFace pergunta={card.pergunta} resposta={card.resposta} conceito={card.conceito} showAnswer={phase === "answer"} />
+      <FlashcardFace cardId={card.id} pergunta={card.pergunta} resposta={card.resposta} conceito={card.conceito} showAnswer={phase === "answer"} />
       {phase === "question" && (
         <Button size="lg" className="w-full gap-2" onClick={onReveal}>
           <EyeIcon className="size-4" />

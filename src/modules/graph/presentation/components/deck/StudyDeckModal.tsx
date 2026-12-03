@@ -254,7 +254,7 @@ function DeckCardView({
     <div className="space-y-4">
       {semPesos && <SemPesosHint />}
       {card.schedule && <ScheduleBadge schedule={card.schedule} />}
-      <FlashcardFace pergunta={card.pergunta} resposta={card.resposta} conceito={card.conceito} showAnswer={phase === "answer"} speech={speech} />
+      <FlashcardFace cardId={card.id} pergunta={card.pergunta} resposta={card.resposta} conceito={card.conceito} showAnswer={phase === "answer"} speech={speech} />
       {phase === "question" && (
         <>
           {/* Dica antes de revelar: uma pergunta que aproxima sem entregar a resposta. */}
