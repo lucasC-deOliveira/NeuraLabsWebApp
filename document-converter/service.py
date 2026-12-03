@@ -15,7 +15,7 @@ from docling_core.types.doc import ImageRefMode
 from semantic import embed_passages
 
 
-MAX_PDF = 160 * 1024 * 1024
+MAX_PDF = 256 * 1024 * 1024
 CHUNK_PAGES = 30
 LANGUAGES = {"pt": "por", "en": "eng"}
 CONVERSION = Lock()

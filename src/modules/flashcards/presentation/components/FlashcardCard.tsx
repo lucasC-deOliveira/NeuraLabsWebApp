@@ -1,5 +1,6 @@
 "use client";
 
+import { MarkdownContent } from "@/components/markdown-content";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ import { PencilIcon, Trash2Icon, CalendarDaysIcon, BarChart3Icon, BookOpenIcon, 
 import type { FlashcardItem, SpacedRepetition } from "../../domain/flashcard.types";
 import type { FlashcardCriteria } from "../../domain/services/flashcard-filters";
 import { formatDistanceToNow, isOverdue, isDue, getEaseBar } from "../../domain/services/srs-status";
-import { ESTAGIO_LABELS, ESTAGIO_STYLES, truncate } from "../constants/estagio";
+import { ESTAGIO_LABELS, ESTAGIO_STYLES } from "../constants/estagio";
 import { ConceptTags, type ConceptTagSelection } from "@/components/concept-tags";
 import { StudyStorageLabel } from "@/components/study-storage-filter";
 
@@ -79,8 +80,8 @@ export function FlashcardCard({ fc, showStorage, onDetail, onEdit, onDelete, onA
         </div>
 
         <div>
-          <p className="text-sm font-medium leading-snug line-clamp-2 group-hover:text-primary transition-colors">{truncate(fc.pergunta, 150)}</p>
-          <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2 leading-relaxed">{truncate(fc.resposta, 160)}</p>
+          <div className="min-w-0 max-h-16 overflow-hidden"><MarkdownContent>{fc.pergunta}</MarkdownContent></div>
+          <div className="min-w-0 max-h-32 overflow-hidden"><MarkdownContent>{fc.resposta}</MarkdownContent></div>
         </div>
 
         <Separator />

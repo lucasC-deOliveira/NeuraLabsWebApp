@@ -4,6 +4,10 @@
 
 Abra a raiz do vault como espaço de trabalho. Os arquivos Markdown são suficientes para buscar, ler e citar o conteúdo sem abrir o NeuraLabs nem consultar o backend.
 
+- Ao criar ou revisar flashcards e notas, use blocos Markdown cercados por três crases em linhas próprias para código com várias linhas. Após as crases de abertura, indique a linguagem, por exemplo `python`, `javascript`, `typescript` ou `sql`. Preserve os recuos e as quebras de linha do código original. Use crases simples para identificadores e trechos curtos no meio do texto. Ao encontrar código em texto simples no conteúdo que estiver editando, formate o trecho sem alterar seu comportamento. Se a linguagem for incerta, deixe o bloco sem rótulo.
+
+- Ao criar ou revisar flashcards e notas, escreva fórmulas em LaTeX no Markdown. Use `$...$` no texto (por exemplo, `$f(x)=a^x$, com $a>0$ e $a\ne 1$`) e delimitadores `$$` em linhas próprias para equações em bloco. Ao encontrar uma fórmula em texto simples no conteúdo que estiver editando, converta apenas o trecho matemático e preserve o significado, as condições e o texto ao redor. Mantenha fórmulas já válidas e escape cifrões literais com `\$`.
+
 1. Para um grafo específico, localize o índice pelo título em `Projects/neuralabs-graph-*.md`. Os wikilinks do índice indicam quais notas pertencem àquele grafo.
 2. Para uma busca geral, procure por título e conteúdo nas quatro pastas PARA da raiz. Use o frontmatter `tipo` para filtrar a entidade e `tipoNota` para filtrar o papel Zettelkasten.
 3. Siga os wikilinks para abrir os arquivos `<id>.md`. Em `[[id|Título]]`, use o ID para localizar o arquivo e o título para exibir a referência. Um mesmo ID pode aparecer em vários índices.
@@ -23,6 +27,8 @@ Use `.neuralabs-legacy/` como backup. Priorize os arquivos do PARA da raiz para 
 - A pasta `.neuralabs/` guarda o estado interno do app. Para consultar o acervo, use os índices em `Projects/` e o Markdown do PARA.
 
 ## Bibliografia
+
+- Os anexos de nós ficam em `Resources/Anexos/<id-do-nó>/`. Abra `Anexos.md` nessa pasta para ver as imagens e os vídeos e voltar ao Markdown canônico do nó. O mesmo ID mantém os anexos acessíveis nos grafos que compartilham o nó.
 
 - Guarde livros, artigos e outros documentos bibliográficos em `Resources/Bibliografia/Arquivos/`. Mantenha provas, simulados e gabaritos em `Resources/provas/`.
 - Para provas importadas pelo app, consulte `Resources/provas/<id-da-prova>/`. A pasta contém os documentos originais e o índice `.sources.json`, com as páginas do PDF localizadas por ID de questão.

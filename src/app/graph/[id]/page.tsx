@@ -1210,7 +1210,8 @@ export default function GraphPage({ embedded }: { embedded?: EmbeddedBookGraph }
           </Button>
         )}
       </header>
-      {!embedded && bookView.index && <BookGraphPageFilter key={graphId} index={bookView.index} current={bookPages} onChange={(pages) => {
+      {!embedded && bookView.index && <BookGraphPageFilter key={graphId} index={bookView.index} current={bookPages}
+        nodes={controller.state.rawNodes} edges={controller.state.rawEdges} onChange={(pages) => {
         controller.actions.selectNode(null);
         const query = new URLSearchParams(searchParams);
         query.delete("focus");
@@ -1370,6 +1371,7 @@ export default function GraphPage({ embedded }: { embedded?: EmbeddedBookGraph }
             ? () => toggleDeckView(selectedNodeId) : undefined}
           bookSourceDescription={selectedVaultNode?.descricao}
           bookSourceHref={selectedVaultNode?.fonte}
+          vaultMedia={Boolean(selectedVaultNode) && isDesktop()}
           selectedNode={controller.state.selectedNode}
           connectedEdges={selectedNodeEdges}
           isDark={isDark}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { BookGraphIndex } from "@contracts/book-graph-source";
-import { desktop } from "@/lib/vault-bridge";
+import { desktop, isDesktop } from "@/lib/vault-bridge";
 import { bookPageNumbers, filterBookGraphPages, type BookGraphViewFilter } from "@/lib/book-graph-view";
 import { decodeVaultGraphManifest, existingVaultGraphDirectory, VAULT_GRAPH_MANIFEST } from "@/lib/vault-graph-manifest";
 
@@ -20,12 +20,8 @@ async function loadBookGraphIndex(graphId: string): Promise<BookGraphIndex | nul
 export function useBookGraphView(graphId: string, selection: string): BookGraphView {
   const [loaded, setLoaded] = useState<{ id: string; index: BookGraphIndex } | null>(null);
   useEffect(() => {
-    if (!graphId.startsWith("book-")) return;
-    let active = true;
-    void loadBookGraphIndex(graphId).then((index) => {
-      if (active && index) setLoaded({ id: graphId, index });
-    }).catch(() => undefined);
-    return (): void => { active = false; };
+    if (!isDesktop() || !graphId.startsWith("book-")) return;
+    return observeBookGraphIndex(graphId, (index) => setLoaded(index ? { id: graphId, index } : null));
   }, [graphId]);
   const index = loaded?.id === graphId ? loaded.index : null;
   const filter = useMemo(() => {
@@ -34,4 +30,24 @@ export function useBookGraphView(graphId: string, selection: string): BookGraphV
     return filterBookGraphPages(index, pages.filter((page) => index.coverage.includes(page)));
   }, [index, selection]);
   return { index, filter };
+}
+
+function observeBookGraphIndex(graphId: string, apply: (index: BookGraphIndex | null) => void): () => void {
+  let revision = 0;
+  const refresh = (): void => {
+    const requested = ++revision;
+    void loadBookGraphIndex(graphId).then((index) => {
+      if (requested === revision) apply(index);
+    }).catch(() => undefined);
+  };
+  const unsubscribe = desktop.vault.onChanged(({ watchId }) => {
+    if (watchId.startsWith(`graph-${graphId}-`)) refresh();
+  });
+  window.addEventListener("focus", refresh);
+  refresh();
+  return (): void => {
+    revision++;
+    unsubscribe();
+    window.removeEventListener("focus", refresh);
+  };
 }

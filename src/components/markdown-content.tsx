@@ -2,6 +2,11 @@
 
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
+import rehypeHighlight from "rehype-highlight";
+import "katex/dist/katex.min.css";
+import "./markdown-content.css";
 
 // Sanitização explícita de URLs de links/imagens: bloqueia esquemas perigosos
 // (javascript:, data:, vbscript:, file:...) que poderiam causar XSS. Permite
@@ -22,7 +27,8 @@ function safeUrl(url: string): string {
 export function MarkdownContent({ children, image }: { children: string; image?: Components["img"] }) {
   return (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
+      remarkPlugins={[remarkGfm, remarkMath]}
+      rehypePlugins={[rehypeKatex, [rehypeHighlight, { detect: true }]]}
       urlTransform={safeUrl}
       components={{
         ...(image ? { img: image } : {}),
@@ -46,16 +52,9 @@ export function MarkdownContent({ children, image }: { children: string; image?:
             {children}
           </blockquote>
         ),
-        code: ({ className, children }) => {
-          const isBlock = /language-/.test(className ?? "");
-          return isBlock ? (
-            <code className={`${className} block`}>{children}</code>
-          ) : (
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.85em]">{children}</code>
-          );
-        },
+        code: ({ className, children }) => <code className={`markdown-code ${className ?? ""}`}>{children}</code>,
         pre: ({ children }) => (
-          <pre className="rounded-md bg-muted p-3 my-3 overflow-x-auto font-mono text-xs leading-relaxed">
+          <pre className="markdown-code-block my-3 max-w-full overflow-x-auto rounded-lg border border-border bg-muted/50 p-3 font-mono leading-relaxed">
             {children}
           </pre>
         ),

@@ -66,6 +66,12 @@ export interface VaultStudyWrite {
 
 export type PomodoroDockSide = "bottom" | "top" | "left" | "right";
 
+export interface VaultNodeMedia {
+  name: string;
+  kind: "image" | "video";
+  url: string;
+}
+
 interface NeuralabsBridge {
   isDesktop: boolean;
   getApiUrl: () => Promise<string>;
@@ -102,6 +108,8 @@ interface NeuralabsBridge {
     checkModified: (dir: string, since: string) => Promise<{ count: number; files: string[] }>;
     readFile: (dir: string, relPath: string) => Promise<string | null>;
     listLibraryPdfs: () => Promise<{ path: string; name: string }[]>;
+    listNodeMedia: (id: string) => Promise<VaultNodeMedia[]>;
+    addNodeMedia: (id: string) => Promise<VaultNodeMedia[] | null>;
     saveExamOriginals: (id: string, originals: ExamOriginals) => Promise<void>;
     readExamIndex: (id: string) => Promise<ExamOriginalIndex | null>;
     readExamOriginal: (id: string, kind: ExamOriginalKind) => Promise<ExamOriginalFile | null>;
@@ -162,6 +170,8 @@ export const desktop = {
     listGraphFolders: () => required().vault.listGraphFolders(),
     writeBookGraph: (update: VaultBookGraphWrite) => required().vault.writeBookGraph(update),
     readBookGraphPage: (graphId: string, page: number) => required().vault.readBookGraphPage(graphId, page),
+    listNodeMedia: (id: string) => required().vault.listNodeMedia(id),
+    addNodeMedia: (id: string) => required().vault.addNodeMedia(id),
     saveExamOriginals: (id: string, originals: ExamOriginals) => required().vault.saveExamOriginals(id, originals),
     readExamIndex: (id: string) => required().vault.readExamIndex(id),
     readExamOriginal: (id: string, kind: ExamOriginalKind) => required().vault.readExamOriginal(id, kind),

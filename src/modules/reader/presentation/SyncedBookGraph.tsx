@@ -14,12 +14,17 @@ export function SyncedBookGraph({ book, page, onEvidence }: {
 }): ReactElement {
   const [loaded, setLoaded] = useState<GraphLoad>();
   useEffect(() => {
-    let active = true;
-    void readSyncedBookGraph(book, page).then(
-      (result) => { if (active) setLoaded({ page, result }); },
-      () => { if (active) setLoaded({ page, result: "failed" }); },
-    );
-    return (): void => { active = false; };
+    let revision = 0;
+    const refresh = (): void => {
+      const requested = ++revision;
+      void readSyncedBookGraph(book, page).then(
+        (result) => { if (requested === revision) setLoaded({ page, result }); },
+        () => { if (requested === revision) setLoaded({ page, result: "failed" }); },
+      );
+    };
+    window.addEventListener("focus", refresh);
+    refresh();
+    return (): void => { revision++; window.removeEventListener("focus", refresh); };
   }, [book, page]);
   if (loaded?.page !== page) return <p role="status">Carregando grafo da página…</p>;
   const { result } = loaded;

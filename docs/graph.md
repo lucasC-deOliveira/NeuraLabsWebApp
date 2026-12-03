@@ -668,7 +668,23 @@ Disponível apenas no **app desktop** (Electron).
 
 O vault é uma pasta local de arquivos `.md` compatível com Obsidian. Cada entidade tem um Markdown com ID estável, e o índice do grafo em `Projects/` usa wikilinks para esses arquivos. Metadados de grafos novos ficam em `.neuralabs/graphs/<id>/`. Novos registros de estudo ficam em `.neuralabs/study/`.
 
+### Fórmulas em flashcards e notas
+
+O renderizador Markdown usa KaTeX com fontes locais, inclusive offline. Use `$...$` para fórmulas dentro de frases e `$$` em linhas próprias para fórmulas em bloco. A fonte LaTeX permanece no conteúdo salvo.
+
+```markdown
+A função é $f(x)=a^x$, com $a>0$ e $a\ne 1$.
+
+$$
+x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}
+$$
+```
+
+No baralho Matematica, as fórmulas de 66 dos 70 cartões existentes foram convertidas nos cartões originais. Os quatro restantes continham apenas texto.
+
 Os documentos originais de provas importadas pelo Electron ficam em `Resources/provas/<id-da-prova>/` quando um vault está configurado. O índice `.sources.json` informa os nomes originais e associa os IDs das questões às páginas físicas do PDF quando identificadas. Consulte o documento dessa pasta para citar ou conferir a questão.
+
+No painel **Propriedades** de um nó do vault, use **Imagens e vídeos → Anexar** para copiar arquivos ao vault e abrir a prévia no Electron. Os arquivos ficam em `Resources/Anexos/<id-do-nó>/`. O índice `Anexos.md` lista os arquivos e aponta para o Markdown canônico. Como a pasta usa o ID do nó, a mesma mídia fica disponível em todos os grafos do vault que compartilham esse nó.
 
 Pastas `<slug>--<id>/` e registros de estudo já existentes na raiz continuam acessíveis durante a transição. Desvincular um item de um grafo no PARA compartilhado preserva o Markdown da entidade.
 
