@@ -37,6 +37,7 @@ publish:
   repo: NeuraLabsWebApp
 
 win:
+  icon: build/icon.ico
   target:
     - nsis
   artifactName: ${productName}-${version}-setup.${ext}

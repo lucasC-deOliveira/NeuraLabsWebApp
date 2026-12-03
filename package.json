@@ -18,7 +18,7 @@
     "test:mutation": "stryker run",
     "build:vault-tools": "bun build scripts/neuralabs-graph.ts --target=node --format=cjs --outfile dist-electron/vault-tools/neuralabs-graph.cjs && bun build scripts/neuralabs-flashcards.ts --target=node --format=cjs --outfile dist-electron/vault-tools/neuralabs-flashcards.cjs",
     "preelectron:dev": "npm run build:vault-tools",
-    "electron:dev": "electron .",
+    "electron:dev": "node scripts/run-electron-dev.cjs",
     "desktop:build": "npm run build:vault-tools && vite build",
     "desktop:dist": "npm run desktop:build && electron-builder",
     "desktop:publish": "npm run desktop:build && electron-builder --publish always"
