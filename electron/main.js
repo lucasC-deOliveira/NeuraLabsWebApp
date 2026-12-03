@@ -3,7 +3,8 @@
 // página fala com o backend NestJS via JWT. O backend é configurável (config.json)
 // e o app hospeda o VAULT: operações de sistema de arquivos (ler/gravar .md) via
 // IPC, para edição externa (Obsidian/Claude Code) e sync manual Pull/Push.
-const { app, BrowserWindow, shell, dialog, ipcMain, Menu, screen } = require("electron");
+const { app, BrowserWindow, shell, dialog, ipcMain, Menu, screen, protocol } = require("electron");
+const { SCHEME: NODE_MEDIA_SCHEME, extensions: nodeMediaExtensions, listNodeMedia, addNodeMedia, serveNodeMedia } = require("./vault-node-media");
 const { widgetOpenOptions, isWidgetFrame } = require("./study-widget-window");
 const { createWidgetDocking } = require("./widget-docking");
 const path = require("path");
@@ -50,6 +51,7 @@ const DEFAULT_API_URL = process.env.NEURALABS_API_URL || "http://127.0.0.1:3001/
 const PARA_FOLDERS = ["Projects", "Areas", "Resources", "Archives"];
 
 let mainWindow = null;
+protocol.registerSchemesAsPrivileged([{ scheme: NODE_MEDIA_SCHEME, privileges: { standard: true, secure: true, stream: true } }]);
 const widgetDocking = createWidgetDocking((bounds) => screen.getDisplayMatching(bounds).workArea);
 let codexProxy = null;
 let codexStarting = false;
@@ -575,6 +577,16 @@ ipcMain.handle("neuralabs:stop-codex-proxy", () => {
 // ---------------------------------------------------------------------------
 ipcMain.handle("vault:get-path", () => readConfig().vaultPath || null);
 ipcMain.handle("vault:list-library-pdfs", () => listLibraryPdfs(readConfig().vaultPath));
+ipcMain.handle("vault:list-node-media", (_event, id) => listNodeMedia(readConfig().vaultPath, id));
+ipcMain.handle("vault:add-node-media", async (_event, id) => {
+  const vault = readConfig().vaultPath;
+  if (!vault) throw new Error("Expected a configured vault for media attachments.");
+  const selected = await dialog.showOpenDialog(mainWindow, {
+    properties: ["openFile", "multiSelections"],
+    filters: [{ name: "Imagens e vídeos", extensions: nodeMediaExtensions }],
+  });
+  return selected.canceled ? null : addNodeMedia(vault, id, selected.filePaths);
+});
 ipcMain.handle("vault:save-exam-originals", (_event, id, originals) => saveExamOriginals(readConfig().vaultPath, id, originals));
 ipcMain.handle("vault:read-exam-index", (_event, id) => readExamIndex(readConfig().vaultPath, id));
 ipcMain.handle("vault:read-exam-original", (_event, id, kind) => readExamOriginal(readConfig().vaultPath, id, kind));
@@ -919,7 +931,11 @@ ipcMain.handle("vault:unwatch", (_e, watchId) => {
 // ---------------------------------------------------------------------------
 // Ciclo de vida
 // ---------------------------------------------------------------------------
-app.whenReady().then(() => { Menu.setApplicationMenu(null); boot(); });
+app.whenReady().then(() => {
+  protocol.handle(NODE_MEDIA_SCHEME, (request) => serveNodeMedia(readConfig().vaultPath, request));
+  Menu.setApplicationMenu(null);
+  boot();
+});
 app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) boot(); });
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
 app.on("before-quit", stopCodexProxy);

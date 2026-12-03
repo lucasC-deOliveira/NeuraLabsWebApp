@@ -1,5 +1,6 @@
 "use client";
 
+import { MarkdownContent } from "@/components/markdown-content";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,8 +26,8 @@ export function BaralhoCardRow({ card, onRemove, onSelectTag }: BaralhoCardRowPr
     <Card className="group">
       <CardContent className="px-4 py-3 flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <p className="text-sm font-medium leading-snug line-clamp-2">{card.pergunta}</p>
-          <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">{card.resposta}</p>
+          <div className="min-w-0 max-h-16 overflow-hidden"><MarkdownContent>{card.pergunta}</MarkdownContent></div>
+          <div className="min-w-0 max-h-32 overflow-hidden"><MarkdownContent>{card.resposta}</MarkdownContent></div>
           <div className="flex flex-wrap items-center gap-1 pt-0.5">
             <ConceptTags tags={tags} onSelect={onSelectTag} />
             {card.tipo && (

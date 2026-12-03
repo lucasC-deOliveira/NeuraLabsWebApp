@@ -1,5 +1,6 @@
 "use client";
 
+import { MarkdownContent } from "@/components/markdown-content";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -49,7 +50,7 @@ export function FlashcardDetailDialog({ card, onClose, onEdit }: FlashcardDetail
 
   return (
     <Dialog open={!!card} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-xl max-h-[90dvh] overflow-y-auto">
         {card && (
           <>
             <DialogHeader>
@@ -59,11 +60,11 @@ export function FlashcardDetailDialog({ card, onClose, onEdit }: FlashcardDetail
             <div className="space-y-4">
               <div>
                 <Label className="text-[10px] text-zinc-400 uppercase tracking-wider">Pergunta</Label>
-                <p className="text-sm font-medium mt-1">{card.pergunta}</p>
+                <div className="min-w-0"><MarkdownContent>{card.pergunta}</MarkdownContent></div>
               </div>
               <div>
                 <Label className="text-[10px] text-zinc-400 uppercase tracking-wider">Resposta</Label>
-                <p className="text-sm text-muted-foreground mt-1 whitespace-pre-line leading-relaxed">{card.resposta}</p>
+                <div className="min-w-0"><MarkdownContent>{card.resposta}</MarkdownContent></div>
               </div>
               <Separator />
               <div className="flex flex-wrap gap-1.5">

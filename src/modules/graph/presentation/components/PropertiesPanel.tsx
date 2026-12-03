@@ -8,11 +8,13 @@ import { NodeSummary, NodeAiSection, NodeStudySection, NodeAnalyticsAction, Node
 import { NodeRelations } from "./properties/NodeRelations";
 import { NodeActions, GenerateDeckAction, NodePosition } from "./properties/NodeActions";
 import { BookNodeSources } from "./properties/BookNodeSources";
+import { NodeMediaPanel } from "./properties/NodeMediaPanel";
 
 export interface PropertiesPanelProps {
   selectedNode: PropertiesNode | null;
   bookSourceDescription?: string | null;
   bookSourceHref?: string | null;
+  vaultMedia?: boolean;
   connectedEdges: PropertiesEdge[];
   isDark: boolean;
   onRemoveFromGraph: () => void;
@@ -116,6 +118,7 @@ function NodeContent({ props, node, notaMeta, deckStats }: NodeContentProps) {
         {props.deckCollapsed ? "Expandir baralho" : "Recolher baralho"}
       </Button>}
       <BookNodeSources description={props.bookSourceDescription ?? ""} source={props.bookSourceHref} />
+      {props.vaultMedia && <NodeMediaPanel key={node.id} nodeId={node.id} />}
       <Separator />
       <NodeAiSection node={node} onGenerateInsights={props.onGenerateInsights} onExpandNode={props.onExpandNode} onImproveFlashcard={props.onImproveFlashcard} onImproveQuestao={props.onImproveQuestao} onImproveNota={props.onImproveNota} />
       <NodeStudySection

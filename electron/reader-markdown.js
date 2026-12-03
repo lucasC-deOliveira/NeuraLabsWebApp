@@ -7,7 +7,7 @@ const { Readable } = require("node:stream");
 const { libraryPdfPath } = require("./vault-library-pdfs");
 const { validateDirectoryChain } = require("./vault-paths");
 
-const MAX_DOCUMENT_BYTES = 160 * 1024 * 1024;
+const MAX_DOCUMENT_BYTES = 256 * 1024 * 1024;
 const MAX_RESPONSE_BYTES = 70 * 1024 * 1024;
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const EXPORT_DIRECTORY = "Resources/Bibliografia/Transcricoes";

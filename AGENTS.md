@@ -25,6 +25,10 @@ de servidor — essa lógica vive no `backend/` (NestJS).
 
 # Vault, PARA e Zettelkasten
 
+- Ao criar ou revisar flashcards e notas, use blocos Markdown cercados por três crases em linhas próprias para código com várias linhas. Após as crases de abertura, indique a linguagem, por exemplo `python`, `javascript`, `typescript` ou `sql`. Preserve os recuos e as quebras de linha do código original. Use crases simples para identificadores e trechos curtos no meio do texto. Ao encontrar código em texto simples no conteúdo que estiver editando, formate o trecho sem alterar seu comportamento. Se a linguagem for incerta, deixe o bloco sem rótulo.
+
+- Ao criar ou revisar flashcards e notas, escreva fórmulas em LaTeX no Markdown. Use `$...$` no texto (por exemplo, `$f(x)=a^x$, com $a>0$ e $a\ne 1$`) e delimitadores `$$` em linhas próprias para equações em bloco. Ao encontrar uma fórmula em texto simples no conteúdo que estiver editando, converta apenas o trecho matemático e preserve o significado, as condições e o texto ao redor. Mantenha fórmulas já válidas e escape cifrões literais com `\$`.
+
 - O vault é uma interface de acesso para agentes externos. Garanta que a descoberta, a leitura e a citação do acervo funcionem diretamente na pasta compartilhada, independentemente do Electron, do backend e do chat interno.
 - Grafos novos e grafos baixados pela primeira vez usam um único PARA na raiz do vault. Use `Projects/`, `Areas/`, `Resources/` e `Archives/` compartilhados. Guarde os novos metadados em `.neuralabs/graphs/<id>/` e os novos registros de estudo em `.neuralabs/study/`. Preserve a leitura das pastas `<slug>--<id>/` e dos registros existentes durante a transição.
 - Cada entidade tem um único Markdown canônico por ID estável, incluindo notas, conceitos, flashcards, baralhos, questões e provas. Preserve o nome `<id>.md` ao alterar o título. Use `[[id|Título]]` para links navegáveis no Obsidian.

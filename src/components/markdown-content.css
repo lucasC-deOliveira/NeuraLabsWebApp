@@ -1,0 +1,47 @@
+.katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.35rem 0;
+}
+
+.katex {
+  font-size: 1.05em;
+}
+
+:not(pre) > .markdown-code {
+  border-radius: 0.25rem;
+  background: var(--muted);
+  padding: 0.125rem 0.375rem;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+.markdown-code-block {
+  font-size: 0.875em;
+  white-space: pre;
+  tab-size: 4;
+  color: var(--foreground);
+}
+
+.markdown-code-block .hljs-comment,
+.markdown-code-block .hljs-quote {
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+
+.markdown-code-block :is(.hljs-keyword, .hljs-selector-tag, .hljs-meta) {
+  color: light-dark(#8238a0, #dc9dff);
+}
+
+.markdown-code-block :is(.hljs-string, .hljs-regexp, .hljs-addition) {
+  color: light-dark(#216738, #98d9a4);
+}
+
+.markdown-code-block :is(.hljs-number, .hljs-literal, .hljs-variable) {
+  color: light-dark(#9a4817, #ffad77);
+}
+
+.markdown-code-block :is(.hljs-title, .hljs-built_in, .hljs-type, .hljs-attr) {
+  color: light-dark(#235e9e, #9ac5ff);
+}

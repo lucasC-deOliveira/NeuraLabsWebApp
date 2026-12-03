@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { drawGraphEdgeLines, edgeOverlapsViewport } from "../services/graph-edge-lines";
 
 // ── Inlined constants & helpers (workers have separate module scope) ───────────
 
@@ -83,7 +84,6 @@ let rafPending = false;
 // ── LOD thresholds ────────────────────────────────────────────────────────────
 const ZOOM_DOT    = 0.18;  // below: draw only a 2-3px dot per node
 const ZOOM_SIMPLE = 0.50;  // below: filled shape, no label
-const ZOOM_EDGE   = 0.30;  // below: skip edges
 const ZOOM_BEZIER = 0.60;  // below: simple straight lines, above: full bezier
 const MAX_EDGE_DRAW = 800; // cap bezier edges regardless of zoom
 const CULL_MARGIN   = 200; // graph-space pixels to add around viewport
@@ -214,18 +214,6 @@ function drawNodeFull(n: SimNode, selected: boolean, hovered: boolean) {
 }
 
 // ── Edge rendering (2 LOD levels) ─────────────────────────────────────────────
-function drawEdgeLine(src: SimNode, tgt: SimNode, color: string) {
-  if (!ctx) return;
-  ctx.strokeStyle = color;
-  ctx.lineWidth   = 0.8 / zoom;
-  ctx.globalAlpha = 0.45;
-  ctx.beginPath();
-  ctx.moveTo(src.x, src.y);
-  ctx.lineTo(tgt.x, tgt.y);
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-}
-
 const AL = 9, AW = 4.5;
 function drawEdgeBezier(edge: SimEdge) {
   if (!ctx) return;
@@ -312,22 +300,14 @@ function draw() {
   visibleNodes = drawNodes; // for hit testing
 
   // ── Edges ────────────────────────────────────────────────────────────────
-  if (!hideEdges && zoom >= ZOOM_EDGE) {
-    const visIds = new Set<string>(vis.map(n => n.id));
-    const visEdges = edges.filter(e => visIds.has(e.source) && visIds.has(e.target));
-
-    if (zoom < ZOOM_BEZIER) {
-      // Simple lines — fast, no arrows
-      const cap = Math.min(visEdges.length, MAX_EDGE_DRAW);
-      for (let i = 0; i < cap; i++) {
-        const e = visEdges[i];
-        const s = nodeById.get(e.source), t = nodeById.get(e.target);
-        if (s && t) drawEdgeLine(s, t, getEdgeColor(e.type, isDark));
-      }
+  if (!hideEdges) {
+    const bounds = { left: gL, top: gT, right: gR, bottom: gB };
+    const visEdges = edges.filter(({ source, target }) =>
+      edgeOverlapsViewport(nodeById.get(source), nodeById.get(target), bounds));
+    if (zoom < ZOOM_BEZIER || visEdges.length > MAX_EDGE_DRAW) {
+      drawGraphEdgeLines(ctx, visEdges, nodeById, (type) => getEdgeColor(type, isDark), zoom);
     } else {
-      // Full bezier — capped to avoid runaway cost
-      const cap = Math.min(visEdges.length, MAX_EDGE_DRAW);
-      for (let i = 0; i < cap; i++) drawEdgeBezier(visEdges[i]);
+      for (const edge of visEdges) drawEdgeBezier(edge);
     }
   }
 

@@ -46,6 +46,8 @@ contextBridge.exposeInMainWorld("neuralabs", {
     checkModified: (dir, since) => ipcRenderer.invoke("vault:check-modified", { dir, since }),
     readFile: (dir, relPath) => ipcRenderer.invoke("vault:read-file", { dir, relPath }),
     listLibraryPdfs: () => ipcRenderer.invoke("vault:list-library-pdfs"),
+    listNodeMedia: (id) => ipcRenderer.invoke("vault:list-node-media", id),
+    addNodeMedia: (id) => ipcRenderer.invoke("vault:add-node-media", id),
     saveExamOriginals: (id, originals) => ipcRenderer.invoke("vault:save-exam-originals", id, originals),
     readExamIndex: (id) => ipcRenderer.invoke("vault:read-exam-index", id),
     readExamOriginal: (id, kind) => ipcRenderer.invoke("vault:read-exam-original", id, kind),

@@ -6,6 +6,7 @@ import {
 } from "@/modules/graph/presentation/services/graph-style.service";
 import { computeEdgeCurve } from "@/modules/graph/presentation/services/edge-geometry.service";
 import { NODE_TYPE_DISPLAY, RELATION_LABELS } from "@/modules/graph/constants/graph-ui.constants";
+import { drawGraphEdgeLines, edgeOverlapsViewport } from "../services/graph-edge-lines";
 import { topClusterArcPoint } from "../services/cluster-label-anchor";
 import { heatmapColor } from "@/modules/graph/domain/services/heatmap-color";
 import { territoryColor } from "@/modules/graph/domain/services/conquest-color";
@@ -53,7 +54,6 @@ const TOOL_CURSORS: Record<GraphTool, string> = {
 // ─── LOD thresholds ───────────────────────────────────────────────────────────
 const ZOOM_DOT    = 0.18; // below: 3px dot per node (14k dots = fast)
 const ZOOM_SIMPLE = 0.30; // below: filled rect/circle, no label (mesmo limiar das arestas)
-const ZOOM_EDGE   = 0.30; // below: skip edges entirely
 const ZOOM_BEZIER = 0.60; // below: straight line; above: full bezier + arrow
 const MAX_EDGES   = 800;  // cap bezier edge draw regardless of zoom
 const CULL_MARGIN = 200;  // graph-space margin around viewport
@@ -216,12 +216,6 @@ function drawClusterBlob(
   ctx.strokeStyle = stroke; ctx.lineWidth = 2.5 / zoom;
   ctx.setLineDash([8/zoom, 5/zoom]); ctx.stroke(); ctx.setLineDash([]);
   return locateLabel ? top : undefined;
-}
-
-function drawEdgeLine(ctx: CanvasRenderingContext2D, src: any, tgt: any, color: string, zoom: number) {
-  ctx.strokeStyle = color; ctx.lineWidth = 0.8/zoom; ctx.globalAlpha = 0.45;
-  ctx.beginPath(); ctx.moveTo(src.x, src.y); ctx.lineTo(tgt.x, tgt.y); ctx.stroke();
-  ctx.globalAlpha = 1;
 }
 
 function drawEdgeBezier(ctx: CanvasRenderingContext2D, edge: any, nodeById: Map<string,any>, isDark: boolean, zoom: number, hcColor: string | null) {
@@ -489,30 +483,16 @@ export function GraphRenderer({
       }
     }
 
-    // Edges with LOD — never drawn during pan (hideEdges)
-    if (!hideEdges && zoom >= ZOOM_EDGE) {
-      const visIds = new Set<string>(vis.map((n:any) => n.id));
-      const visEdges = edges.length <= 300 ? edges
-        : edges.filter((e:any) => visIds.has(e.source) && visIds.has(e.target));
-
-      if (zoom < ZOOM_BEZIER) {
-        const cap = Math.min(visEdges.length, MAX_EDGES);
-        for (let i = 0; i < cap; i++) {
-          const e = visEdges[i];
-          const src = nodeById.get(e.source), tgt = nodeById.get(e.target);
-          if (!src || !tgt) continue;
-          if (effectiveMatchedIds &&
-              (!effectiveMatchedIds.has(e.source) || !effectiveMatchedIds.has(e.target))) continue;
-          drawEdgeLine(ctx, src, tgt, hcColor ?? getRelationColor(e.type, isDark), zoom);
-        }
+    // Keep navigation responsive while the viewport is moving.
+    if (!hideEdges) {
+      const bounds = { left: gL, top: gT, right: gR, bottom: gB };
+      const visEdges = edges.filter(({ source, target }) =>
+        edgeOverlapsViewport(nodeById.get(source), nodeById.get(target), bounds) &&
+        (!effectiveMatchedIds || (effectiveMatchedIds.has(source) && effectiveMatchedIds.has(target))));
+      if (zoom < ZOOM_BEZIER || visEdges.length > MAX_EDGES) {
+        drawGraphEdgeLines(ctx, visEdges, nodeById, (type) => hcColor ?? getRelationColor(type, isDark), zoom);
       } else {
-        const cap = Math.min(visEdges.length, MAX_EDGES);
-        for (let i = 0; i < cap; i++) {
-          const e = visEdges[i];
-          if (effectiveMatchedIds &&
-              (!effectiveMatchedIds.has(e.source) || !effectiveMatchedIds.has(e.target))) continue;
-          drawEdgeBezier(ctx, e, nodeById, isDark, zoom, hcColor);
-        }
+        for (const edge of visEdges) drawEdgeBezier(ctx, edge, nodeById, isDark, zoom, hcColor);
       }
     }
 
