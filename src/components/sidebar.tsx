@@ -204,7 +204,7 @@ export function Sidebar({
         </button>
 
         <Link href="/" className="flex items-center gap-2 font-semibold text-base text-primary">
-          <BrainIcon className="size-5" />
+          <img src="./neuralabs-logo.png" alt="" aria-hidden="true" className="size-7 shrink-0 object-contain" />
           NeuraLabs
         </Link>
       </header>
@@ -226,7 +226,7 @@ export function Sidebar({
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center gap-2 font-semibold text-lg text-primary"
               >
-                <BrainIcon className="size-5" />
+                <img src="./neuralabs-logo.png" alt="" aria-hidden="true" className="size-7 shrink-0 object-contain" />
                 NeuraLabs
               </Link>
               <button
@@ -269,12 +269,12 @@ export function Sidebar({
           {collapsed ? (
             <SideTip label="NeuraLabs">
               <Link href="/" className="flex items-center gap-2 font-semibold text-lg text-primary">
-                <BrainIcon className="size-5 shrink-0" />
+                <img src="./neuralabs-logo.png" alt="" aria-hidden="true" className="size-7 shrink-0 object-contain" />
               </Link>
             </SideTip>
           ) : (
             <Link href="/" className="flex items-center gap-2 font-semibold text-lg text-primary">
-              <BrainIcon className="size-5 shrink-0" />
+              <img src="./neuralabs-logo.png" alt="" aria-hidden="true" className="size-7 shrink-0 object-contain" />
               NeuraLabs
             </Link>
           )}

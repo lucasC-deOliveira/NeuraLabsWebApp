@@ -33,6 +33,14 @@ const {
 
 const isDev = !app.isPackaged;
 const DEV_URL = process.env.ELECTRON_DEV_URL || "https://localhost:5173";
+const APP_USER_MODEL_ID = app.isPackaged
+  ? "com.neuralabs.flashcardapp"
+  : "com.neuralabs.flashcardapp.dev";
+const WINDOW_ICON_PATH = app.isPackaged
+  ? path.join(process.resourcesPath, "dist", "neuralabs-logo.ico")
+  : path.join(__dirname, "../public/neuralabs-logo.ico");
+
+if (process.platform === "win32") app.setAppUserModelId(APP_USER_MODEL_ID);
 
 // Dev: aceita cert auto-assinado do basicSsl do Vite.
 if (isDev) app.commandLine.appendSwitch("ignore-certificate-errors");
@@ -264,7 +272,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     title: "NeuraLabs",
-    icon: path.join(__dirname, "../public/favicon.ico"),
+    icon: WINDOW_ICON_PATH,
     show: false,
     webPreferences: {
       contextIsolation: true,
@@ -272,6 +280,9 @@ function createWindow() {
       preload: path.join(__dirname, "preload.js"),
     },
   });
+  if (process.platform === "win32") {
+    mainWindow.setAppDetails({ appId: APP_USER_MODEL_ID, appIconPath: WINDOW_ICON_PATH });
+  }
   mainWindow.once("ready-to-show", () => mainWindow.show());
   mainWindow.webContents.setWindowOpenHandler(({ url: target, frameName }) => {
     const widget = widgetOpenOptions(target, frameName);
