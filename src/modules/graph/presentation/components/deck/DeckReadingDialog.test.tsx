@@ -15,7 +15,7 @@ it("scales the dialog and its card content together and restores the original si
   );
   const size = screen.getByLabelText("Tamanho da leitura");
   const dialog = screen.getByRole("dialog");
-  expect(screen.getByRole("heading", { name: "Deck study" }).parentElement).toHaveClass("pr-8");
+  expect(dialog).toHaveAccessibleName("Deck study");
   const cardContent = screen.getByText("Current question").parentElement;
 
   await user.selectOptions(size, "150");
@@ -26,6 +26,21 @@ it("scales the dialog and its card content together and restores the original si
   await user.selectOptions(size, "100");
   expect(dialog.style.maxWidth).toContain("32rem");
   expect(cardContent?.style.zoom).toBe("1");
+});
+
+it("groups the widget action with the reading size control", () => {
+  render(
+    <Dialog open>
+      <DeckReadingDialog header={<DialogTitle>Deck study</DialogTitle>}
+        readingAction={<button type="button">Abrir como widget</button>}>
+        <p>Current question</p>
+      </DeckReadingDialog>
+    </Dialog>,
+  );
+
+  const size = screen.getByLabelText("Tamanho da leitura");
+  const widget = screen.getByRole("button", { name: "Abrir como widget" });
+  expect(widget.parentElement).toContainElement(size);
 });
 
 it.each([
