@@ -43,6 +43,16 @@ describe('scanImageBoxes', () => {
     expect(scanImageBoxes(ops, OPS, 40)).toEqual([]);
   });
 
+  it('retains pixels embedded directly in the page operator', () => {
+    const image: PdfImage = { width: 2, height: 1, kind: 1, data: new Uint8Array([128]) };
+    const operators = {
+      fnArray: [OPS.transform, OPS.paintInlineImageXObject],
+      argsArray: [place(0, 0, 50, 50), [image]],
+    };
+    expect(scanImageBoxes(operators, OPS, 40)[0].inlineImage).toBe(image);
+    expect(imageToPng(image)).not.toBeNull();
+  });
+
   it('restores the CTM on q/Q, so a restored transform does not leak', () => {
     const ops: OperatorList = {
       fnArray: [OPS.save, OPS.transform, OPS.restore, OPS.paintImageXObject],

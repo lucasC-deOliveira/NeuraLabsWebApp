@@ -11,6 +11,10 @@ export interface ExamOriginalIndex {
   questionPages: Record<string, number>;
 }
 
+export interface ArchivedExamIndex extends ExamOriginalIndex {
+  examId: string;
+}
+
 export interface ExamOriginals {
   exam: ExamOriginalFile;
   answerKey: ExamOriginalFile | null;

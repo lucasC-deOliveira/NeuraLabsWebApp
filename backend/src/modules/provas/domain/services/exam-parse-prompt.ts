@@ -1,5 +1,11 @@
 import type { ExamLlmMessage } from '../ports/exam-llm';
 
+const IMAGE_CREDITS =
+  '- Mantenha as instruções e legendas necessárias para responder. Exclua do enunciado os créditos, URLs e datas de acesso que servem apenas para atribuir a imagem. Separe palavras que chegaram coladas quando a divisão for inequívoca. Preserve fórmulas, números, siglas e nomes próprios.';
+
+const MATH_FORMAT =
+  '- Preserve as fórmulas LaTeX já marcadas com $...$ no enunciado e nas alternativas. Converta expoentes que estiverem explícitos em texto para LaTeX. Nunca deduza expoentes de números comuns, como 1005.';
+
 const JSON_FORMAT = `Retorne JSON exatamente neste formato:
 {
   "tituloSugerido": "Nome da prova ou null",
@@ -48,6 +54,8 @@ Regras importantes:
 - Se uma questão não tiver gabarito correspondente, use "?" como gabarito
 - Preserve o enunciado completo, incluindo dados de contexto se houver
 - Copie o texto fielmente, preserve listas e parágrafos, e mantenha o número impresso da questão
+${MATH_FORMAT}
+${IMAGE_CREDITS}
 - Ignore fragmentos de questões sem número ou sem enunciado completo
 - Normalize as letras das alternativas para maiúsculas (A, B, C, D)
 - Ignore cabeçalhos, instruções gerais e rodapés — apenas as questões`;
@@ -73,6 +81,8 @@ Regras importantes:
 - Use sempre "?" no campo gabarito (não há gabarito para cruzar)
 - Preserve o enunciado completo, incluindo dados de contexto se houver
 - Copie o texto fielmente, preserve listas e parágrafos, e mantenha o número impresso da questão
+${MATH_FORMAT}
+${IMAGE_CREDITS}
 - Ignore fragmentos de questões sem número ou sem enunciado completo
 - Normalize as letras das alternativas para maiúsculas (A, B, C, D)
 - Ignore cabeçalhos, instruções gerais e rodapés — apenas as questões`;

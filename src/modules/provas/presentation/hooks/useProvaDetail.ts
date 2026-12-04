@@ -9,6 +9,7 @@ export interface ProvaDetailState {
   // A prova não veio do backend. Só é erro de verdade quando não há cache para
   // mostrar: com cache, a página segue aberta (offline não é prova inexistente).
   erro: boolean;
+  reload: () => Promise<void>;
 }
 
 // Dispara o fetch de forma síncrona; o estado assenta no callback da promise para
@@ -50,5 +51,9 @@ export function useProvaDetail(provaId: string): ProvaDetailState {
 
   useEffect(() => revalidate(provaId, apply, fail), [provaId, apply, fail]);
 
-  return { prova, loading, erro };
+  const reload = useCallback(async (): Promise<void> => {
+    apply(await provasHttp.getProva(provaId));
+  }, [apply, provaId]);
+
+  return { prova, loading, erro, reload };
 }

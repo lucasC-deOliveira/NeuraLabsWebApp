@@ -4,7 +4,7 @@ import { PageContainer } from "@/components/page-container";
 import { PageHeader } from "@/components/page-header/PageHeader";
 import { useExamOriginalActions } from "@/components/exam-original-view";
 import { VerNoGrafo } from "@/components/graph/VerNoGrafo";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { useRouter } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
@@ -36,16 +36,21 @@ const contarQuestoes = (n: number): string => `${n} ${n === 1 ? "questão" : "qu
 // O número impresso na prova. `ordem` é 0-based (índice na criação da prova).
 const numeroDaProva = (pq: ProvaQuestaoItem): number => pq.ordem + 1;
 
-export function ProvaDetailPage() {
+interface ProvaDetailPageProps {
+  renderQuestionImprovement?: (questionId: string, resolutionOnly: boolean, onClose: () => void, onApplied: () => void) => ReactNode;
+}
+
+export function ProvaDetailPage({ renderQuestionImprovement }: ProvaDetailPageProps) {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const examId = id ?? "";
-  const { prova, loading, erro } = useProvaDetail(examId);
-  const originals = useExamOriginalActions(examId);
+  const { prova, loading, erro, reload } = useProvaDetail(examId);
+  const originals = useExamOriginalActions(examId, prova?.questoes);
   const [tab, setTab] = useState<Tab>("questoes");
   const [showGabarito, setShowGabarito] = useState(false);
   const [criteria, setCriteria] = useState<ProvaQuestaoCriteria>(DEFAULT_PROVA_QUESTAO_CRITERIA);
   const [page, setPage] = useState(1);
+  const [questionEditor, setQuestionEditor] = useState<{ id: string; resolutionOnly: boolean } | null>(null);
 
   const questoes = useMemo(() => prova?.questoes ?? [], [prova]);
   const tipos = useMemo(() => provaQuestaoTipoOptions(questoes), [questoes]);
@@ -171,6 +176,8 @@ export function ProvaDetailPage() {
                 showGabarito={showGabarito}
                 onSelectTag={selectTag}
                 source={originals.questionSource(pq.id)}
+                onImprove={renderQuestionImprovement ? () => setQuestionEditor({ id: pq.id, resolutionOnly: false }) : undefined}
+                onResolve={renderQuestionImprovement ? () => setQuestionEditor({ id: pq.id, resolutionOnly: true }) : undefined}
               />
             ))}
           </>
@@ -190,6 +197,8 @@ export function ProvaDetailPage() {
                   showGabarito={true}
                   onSelectTag={selectTag}
                   source={originals.questionSource(pq.id)}
+                  onImprove={renderQuestionImprovement ? () => setQuestionEditor({ id: pq.id, resolutionOnly: false }) : undefined}
+                  onResolve={renderQuestionImprovement ? () => setQuestionEditor({ id: pq.id, resolutionOnly: true }) : undefined}
                 />
               ))}
             </div>
@@ -198,6 +207,9 @@ export function ProvaDetailPage() {
 
         <Pagination page={paged.page} totalPages={paged.totalPages} onPage={setPage} />
       </div>
+      {questionEditor && renderQuestionImprovement?.(questionEditor.id, questionEditor.resolutionOnly, () => setQuestionEditor(null), () => {
+        void reload().catch(() => toast.error("Questão salva. Não foi possível atualizar a prova."));
+      })}
     </PageContainer>
   );
 }

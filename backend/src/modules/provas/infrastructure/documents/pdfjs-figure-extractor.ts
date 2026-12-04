@@ -29,6 +29,7 @@ interface PdfPage {
   getTextContent(): Promise<{ items: unknown[] }>;
   getOperatorList(): Promise<OperatorList>;
   objs: PdfObjs;
+  commonObjs: PdfObjs;
 }
 interface PdfDocument {
   numPages: number;
@@ -75,17 +76,18 @@ function getImage(objs: PdfObjs, name: string): Promise<PdfImage | null> {
   });
 }
 
-async function encodeFigure(objs: PdfObjs, box: ImageBox): Promise<ExamFigure | null> {
-  if (!box.name) return null;
-  const image = await getImage(objs, box.name);
+async function encodeFigure(page: PdfPage, box: ImageBox): Promise<ExamFigure | null> {
+  const image =
+    box.inlineImage ??
+    (await getImage(box.name.startsWith('g_') ? page.commonObjs : page.objs, box.name));
   const bytes = image ? imageToPng(image) : null;
   return bytes ? { bbox: box.bbox, mimetype: 'image/png', bytes } : null;
 }
 
-async function encodeFigures(objs: PdfObjs, boxes: ImageBox[]): Promise<ExamFigure[]> {
+async function encodeFigures(page: PdfPage, boxes: ImageBox[]): Promise<ExamFigure[]> {
   const figures: ExamFigure[] = [];
   for (const box of boxes) {
-    const figure = await encodeFigure(objs, box);
+    const figure = await encodeFigure(page, box);
     if (figure) figures.push(figure);
   }
   return figures;
@@ -101,15 +103,17 @@ export class PdfjsFigureExtractor implements ExamFigureSource {
   constructor(
     private readonly maxPages = 0,
     private readonly minSidePt = 40,
+    private readonly lastPages = 0,
   ) {}
 
   async extractLayout(document: UploadedDocument): Promise<ExamFigureLayout> {
     if (!isPdf(document)) return { pages: [] };
     const pdfjs = await loadPdfjs();
     const doc = await this.openDocument(pdfjs, document.buffer);
-    const count = pageCount(doc.numPages, this.maxPages);
+    const first = this.lastPages > 0 ? Math.max(1, doc.numPages - this.lastPages + 1) : 1;
+    const count = this.lastPages > 0 ? doc.numPages : pageCount(doc.numPages, this.maxPages);
     const pages: ExamPageLayout[] = [];
-    for (let n = 1; n <= count; n++) {
+    for (let n = first; n <= count; n++) {
       pages.push(await this.readPage(pdfjs, doc, n));
     }
     return { pages };
@@ -132,7 +136,7 @@ export class PdfjsFigureExtractor implements ExamFigureSource {
     const text = await page.getTextContent();
     const ops = await page.getOperatorList();
     const items = text.items.filter(isTextItem) as TextItem[];
-    const figures = await encodeFigures(page.objs, scanImageBoxes(ops, pdfjs.OPS, this.minSidePt));
+    const figures = await encodeFigures(page, scanImageBoxes(ops, pdfjs.OPS, this.minSidePt));
     return {
       width,
       height,

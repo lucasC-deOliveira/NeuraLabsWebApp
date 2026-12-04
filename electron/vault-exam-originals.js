@@ -79,6 +79,23 @@ async function readExamIndex(vault, examId) {
   }
 }
 
+/** Discovers archived exam sources without opening the original files. */
+async function listExamOriginalIndexes(vault) {
+  if (!vault) return [];
+  const parent = path.dirname(examDirectory(vault, "index"));
+  const entries = await fs.readdir(parent, { withFileTypes: true }).catch((error) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+  const folders = entries.filter((entry) => entry.isDirectory() && /^[a-zA-Z0-9_-]{1,128}$/.test(entry.name));
+  const sources = [];
+  for (const entry of folders) {
+    const index = await readExamIndex(vault, entry.name).catch(() => null);
+    if (index) sources.push({ examId: entry.name, ...index });
+  }
+  return sources;
+}
+
 /** Loads one original on demand, e.g. readExamOriginal(vault, examId, "exam"). */
 async function readExamOriginal(vault, examId, kind) {
   const index = await readExamIndex(vault, examId);
@@ -99,4 +116,4 @@ async function examWordPath(vault, examId, kind) {
   return file;
 }
 
-module.exports = { saveExamOriginals, readExamIndex, readExamOriginal, examWordPath };
+module.exports = { saveExamOriginals, readExamIndex, readExamOriginal, examWordPath, listExamOriginalIndexes };

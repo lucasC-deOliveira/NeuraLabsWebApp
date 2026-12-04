@@ -1,6 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react";
-import type { ExamOriginalFile, ExamOriginalIndex, ExamOriginalKind } from "@contracts/exam-originals";
-import { isExamPdf, loadExamOriginal, loadExamOriginalIndex } from "@/lib/exam-originals";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { FileTextIcon } from "lucide-react";
+import type { ArchivedExamIndex, ExamOriginalFile, ExamOriginalIndex, ExamOriginalKind } from "@contracts/exam-originals";
+import { isExamPdf, loadArchivedExamIndexes, loadExamOriginal, loadExamOriginalIndex, recoverExamQuestionPages } from "@/lib/exam-originals";
+import type { ExamQuestionSource } from "@/lib/exam-source-pages";
 import { openLocalPdf, type LocalPdf } from "@/lib/pdf-reader";
 import { desktop, isDesktop } from "@/lib/vault-bridge";
 import { toast } from "sonner";
@@ -11,6 +13,58 @@ import { PdfPageView } from "@/components/pdf-page-view";
 export interface ExamOriginalSelection {
   kind: ExamOriginalKind;
   page?: number;
+}
+
+interface LinkedExamPage {
+  examId: string;
+  exam: string;
+  page: number;
+}
+
+function indexQuestionSources(exams: ArchivedExamIndex[]): Map<string, LinkedExamPage[]> {
+  const questions = new Map<string, LinkedExamPage[]>();
+  for (const { examId, exam, questionPages } of exams) {
+    if (!isExamPdf(exam)) continue;
+    for (const [id, page] of Object.entries(questionPages)) {
+      if (!Number.isSafeInteger(page) || page < 1) continue;
+      const sources = questions.get(id) ?? [];
+      sources.push({ examId, exam, page });
+      questions.set(id, sources);
+    }
+  }
+  return questions;
+}
+
+/** Links archived exams and their verified physical pages, e.g. useArchivedExamLinks(). */
+export function useArchivedExamLinks(enabled = true): {
+  dialog: ReactNode;
+  examSource: (examId: string) => ReactNode;
+  questionSource: (questionId: string, examId?: string) => ReactNode;
+} {
+  const [indexes, setIndexes] = useState<ArchivedExamIndex[]>([]);
+  const [active, setActive] = useState<{ examId: string; selection: ExamOriginalSelection } | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let current = true;
+    void loadArchivedExamIndexes().then((sources) => { if (current) setIndexes(sources); }).catch(() => undefined);
+    return (): void => { current = false; };
+  }, [enabled]);
+  const byExam = useMemo(() => new Set(indexes.map(({ examId }) => examId)), [indexes]);
+  const byQuestion = useMemo(() => indexQuestionSources(indexes), [indexes]);
+  const show = (examId: string, selection: ExamOriginalSelection): void => setActive({ examId, selection });
+  return {
+    dialog: enabled && active && <ExamOriginalDialog examId={active.examId} selection={active.selection} onClose={() => setActive(null)} />,
+    examSource: (examId) => byExam.has(examId) && (
+      <Button type="button" size="sm" variant="outline" onClick={() => show(examId, { kind: "exam" })}>
+        <FileTextIcon /> Abrir prova original
+      </Button>
+    ),
+    questionSource: (questionId, examId) => (
+      (byQuestion.get(questionId) ?? []).filter((source) => !examId || source.examId === examId)
+        .map((source, _, sources) => <ExamQuestionPageButton key={source.examId} page={source.page}
+          documentName={sources.length > 1 ? source.exam : undefined} onOpen={(selection) => show(source.examId, selection)} />)
+    ),
+  };
 }
 
 function useExamOriginalIndex(id: string): ExamOriginalIndex | null {
@@ -28,11 +82,12 @@ function useExamOriginalIndex(id: string): ExamOriginalIndex | null {
 }
 
 /** Supplies source controls and page links for an exam, e.g. useExamOriginalActions(prova.id). */
-export function useExamOriginalActions(id: string): {
+export function useExamOriginalActions(id: string, questions?: ExamQuestionSource[]): {
   documents: ReactNode;
   questionSource: (questionId: string) => ReactNode;
 } {
   const index = useExamOriginalIndex(id);
+  const recovered = useRecoveredExamPages(id, index, questions);
   const [active, setActive] = useState<{ id: string; selection: ExamOriginalSelection } | null>(null);
   const open = (selection: ExamOriginalSelection): void => setActive({ id, selection });
   return {
@@ -42,8 +97,23 @@ export function useExamOriginalActions(id: string): {
         {active?.id === id && <ExamOriginalDialog examId={id} selection={active.selection} onClose={() => setActive(null)} />}
       </div>
     ),
-    questionSource: (questionId) => <ExamQuestionPageButton page={index?.questionPages[questionId]} onOpen={open} />,
+    questionSource: (questionId) => <ExamQuestionPageButton page={index?.questionPages[questionId] ?? recovered?.[questionId]} onOpen={open} />,
   };
+}
+
+function useRecoveredExamPages(id: string, index: ExamOriginalIndex | null, questions?: ExamQuestionSource[]) {
+  const [result, setResult] = useState<{ id: string; pages: Record<string, number> } | null>(null);
+  useEffect(() => {
+    if (!index || !isExamPdf(index.exam)) return;
+    const missing = questions?.filter(({ id: questionId }) => !index.questionPages[questionId]);
+    if (!missing?.length) return;
+    const controller = new AbortController();
+    void recoverExamQuestionPages(id, missing, controller.signal).then((pages) => {
+      if (!controller.signal.aborted) setResult({ id, pages });
+    }).catch(() => undefined);
+    return (): void => controller.abort();
+  }, [id, index, questions]);
+  return result?.id === id ? result.pages : undefined;
 }
 
 interface ExamOriginalButtonsProps {
@@ -62,11 +132,18 @@ export function ExamOriginalButtons({ index, onOpen }: ExamOriginalButtonsProps)
   );
 }
 
-export function ExamQuestionPageButton({ page, onOpen }: { page?: number; onOpen: ExamOriginalButtonsProps["onOpen"] }) {
+export function ExamQuestionPageButton({ page, documentName, onOpen }: {
+  page?: number;
+  documentName?: string;
+  onOpen: ExamOriginalButtonsProps["onOpen"];
+}) {
   if (!Number.isSafeInteger(page) || !page || page < 1) return null;
   return (
-    <Button variant="link" className="h-auto p-0" size="sm" onClick={() => onOpen({ kind: "exam", page })}>
-      Ver página {page} da prova
+    <Button variant="link" className="h-auto whitespace-normal p-0 text-left" size="sm" onClick={(event) => {
+      event.stopPropagation();
+      onOpen({ kind: "exam", page });
+    }}>
+      Ver página {page} {documentName ? `de ${documentName}` : "da prova"}
     </Button>
   );
 }
@@ -95,18 +172,21 @@ function useExamOriginalPreview(examId: string, kind: ExamOriginalKind): Origina
     const controller = new AbortController();
     const { signal } = controller;
     let url: string | undefined;
+    let pdf: LocalPdf | null = null;
     const load = async (): Promise<void> => {
       const file = await loadExamOriginal(examId, kind);
       signal.throwIfAborted();
       if (!file) { setPreview("failed"); return; }
       const loaded = await examPreview(file, signal);
-      if (signal.aborted) { URL.revokeObjectURL(loaded.url); return; }
+      if (signal.aborted) { loaded.pdf?.close(); URL.revokeObjectURL(loaded.url); return; }
       url = loaded.url;
+      pdf = loaded.pdf;
       setPreview(loaded);
     };
     void load().catch(() => { if (!signal.aborted) setPreview("failed"); });
     return (): void => {
       controller.abort();
+      pdf?.close();
       if (url) URL.revokeObjectURL(url);
     };
   }, [examId, kind]);
@@ -119,7 +199,9 @@ export function ExamOriginalDialog({ examId, selection, onClose }: ExamOriginalD
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[90dvh] min-w-0 overflow-y-auto sm:max-w-4xl">
         <DialogHeader className="pr-8">
-          <DialogTitle>{selection.kind === "exam" ? "Prova original" : "Gabarito original"}</DialogTitle>
+          <DialogTitle>{selection.page !== undefined
+            ? `Página ${selection.page} da prova`
+            : selection.kind === "exam" ? "Prova original" : "Gabarito original"}</DialogTitle>
         </DialogHeader>
         <ExamOriginalBody key={`${examId}:${selection.kind}:${selection.page ?? 1}`} examId={examId} selection={selection} />
       </DialogContent>
@@ -131,6 +213,11 @@ function ExamOriginalBody({ examId, selection }: Pick<ExamOriginalDialogProps, "
   const preview = useExamOriginalPreview(examId, selection.kind);
   if (!preview) return <p role="status">Carregando arquivo original…</p>;
   if (preview === "failed") return <p role="alert">Não foi possível acessar o arquivo original neste dispositivo.</p>;
+  if (selection.page !== undefined) {
+    return preview.pdf
+      ? <ExamPdfSinglePage book={preview.pdf} page={selection.page} />
+      : <p role="alert">A página vinculada só pode ser aberta no PDF original.</p>;
+  }
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
@@ -139,7 +226,7 @@ function ExamOriginalBody({ examId, selection }: Pick<ExamOriginalDialogProps, "
         </a>
         {isDesktop() && /\.docx$/i.test(preview.file.name) && <OpenExamWord examId={examId} kind={selection.kind} />}
       </div>
-      {preview.pdf && <ExamPdfPages book={preview.pdf} initialPage={selection.page ?? 1} />}
+      {preview.pdf && <ExamPdfPages book={preview.pdf} initialPage={1} />}
       {/\.txt$/i.test(preview.file.name) && (
         <pre className="max-h-[65dvh] overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-3">
           {new TextDecoder().decode(preview.file.bytes)}
@@ -147,6 +234,14 @@ function ExamOriginalBody({ examId, selection }: Pick<ExamOriginalDialogProps, "
       )}
     </>
   );
+}
+
+/** Displays one physical page, e.g. <ExamPdfSinglePage book={book} page={4} />. */
+export function ExamPdfSinglePage({ book, page }: { book: LocalPdf; page: number }) {
+  if (!Number.isSafeInteger(page) || page < 1 || page > book.pageCount) {
+    return <p role="alert">A página vinculada não foi encontrada no PDF original.</p>;
+  }
+  return <PdfPageView key={page} book={book} page={page} scale={1} fitWidth onSelection={() => undefined} />;
 }
 
 function OpenExamWord({ examId, kind }: { examId: string; kind: ExamOriginalKind }) {

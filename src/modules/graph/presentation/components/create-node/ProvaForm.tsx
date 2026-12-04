@@ -9,6 +9,7 @@ import type { ProvaAiConfig } from "@/modules/graph/presentation/hooks/useProvaA
 import { useLiveTokenDelta } from "@/modules/graph/presentation/hooks/useLiveTokenDelta";
 import { formatTokens } from "../format-tokens";
 import { ProvaConceitosPicker } from "./ProvaConceitosPicker";
+import { ExamFigurePreview } from "@/components/exam-figure-preview";
 
 export type ProvaSubMode = "existing" | "upload";
 export type ProvaUploadStep = "files" | "reviewing" | "review";
@@ -23,6 +24,7 @@ interface ProvaFormProps {
   onSelectProva: (id: string) => void;
   uploadStep: ProvaUploadStep;
   provaFile: File | null;
+  importError: string | null;
   onProvaFile: (f: File | null) => void;
   gabaritoFile: File | null;
   onGabaritoFile: (f: File | null) => void;
@@ -73,6 +75,9 @@ export function ProvaForm(props: ProvaFormProps) {
 
       {props.subMode === "existing" && <ProvaExistingPicker {...props} />}
       {isUpload && props.uploadStep === "files" && <ProvaUploadFiles {...props} />}
+      {isUpload && props.uploadStep === "files" && props.importError && (
+        <p role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{props.importError}</p>
+      )}
       {isUpload && props.uploadStep === "reviewing" && <ProvaReviewing liveTokens={liveTokens} />}
       {isUpload && props.uploadStep === "review" && <ProvaReview {...props} liveTokens={liveTokens} />}
     </div>
@@ -197,9 +202,8 @@ function ProvaFileInput({ label, file, onFile }: { label: string; file: File | n
 
 function ProvaReviewing({ liveTokens }: { liveTokens: number }) {
   return (
-    <div className="flex flex-col items-center gap-3 py-6">
-      <Loader2Icon className="size-8 animate-spin text-primary" />
-      <p className="text-sm text-muted-foreground">Extraindo e cruzando questões com a IA...</p>
+    <div className="space-y-2">
+      <p role="status" className="text-sm text-muted-foreground">Preparando a importação…</p>
       <TokenDeltaBadge tokens={liveTokens} />
     </div>
   );
@@ -288,7 +292,7 @@ function ProvaQuestaoRow({ questao, onSetGabarito, conceitos, conceitosLoading, 
         <span className="shrink-0 text-xs font-mono text-muted-foreground w-6">{questao.numero}.</span>
         <div className="min-w-0 flex-1 space-y-1.5">
           <p className="max-h-28 overflow-y-auto text-xs leading-snug">{questao.enunciado}</p>
-          <FiguraPreviewList imagens={(questao.imagens ?? []).filter((i) => i.alternativa === null)} />
+          <ExamFigurePreview images={(questao.imagens ?? []).filter((i) => i.alternativa === null)} />
           <Badge variant="outline" className="text-[10px]">{isVF ? "V/F" : "Múltipla escolha"}</Badge>
           {anulada ? (
             <span className="inline-block rounded bg-amber-500/12 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
@@ -332,22 +336,6 @@ function VerdadeiroFalsoPicker({ value, onPick }: { value: string; onPick: (v: s
   );
 }
 
-function FiguraPreviewList({ imagens }: { imagens: ParsedImagemView[] }) {
-  if (imagens.length === 0) return null;
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {imagens.map((img, k) => (
-        <img
-          key={k}
-          src={`data:${img.mimetype};base64,${img.base64}`}
-          alt="Figura da questão"
-          className="max-h-32 max-w-full rounded border bg-white object-contain"
-        />
-      ))}
-    </div>
-  );
-}
-
 function MultiplaEscolhaPicker({ alternativas, imagens, value, onPick }: {
   alternativas: { letra: string; texto: string }[] | null;
   imagens: ParsedImagemView[];
@@ -369,7 +357,7 @@ function MultiplaEscolhaPicker({ alternativas, imagens, value, onPick }: {
           <span className="font-mono font-semibold">{alt.letra}.</span>
           <div className="min-w-0 flex-1 space-y-1">
             {alt.texto && <span>{alt.texto}</span>}
-            <FiguraPreviewList imagens={imagens.filter((i) => i.alternativa === alt.letra)} />
+            <ExamFigurePreview images={imagens.filter((i) => i.alternativa === alt.letra)} />
           </div>
         </button>
       ))}

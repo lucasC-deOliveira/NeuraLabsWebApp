@@ -25,6 +25,8 @@ import {
   Controller,
   Get,
   Post,
+  Res,
+  Header,
   Patch,
   Delete,
   Body,
@@ -38,7 +40,9 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
-import { streamExamUpload } from './exam-upload-stream';
+import type { Response } from 'express';
+import { examUploadTimeoutResponse, streamExamUpload } from './exam-upload-stream';
+import { ExamLlmTimeoutError } from '../modules/provas/domain/ports/exam-llm';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { CreateProvaUseCase } from '../modules/provas/application/use-cases/create-prova.use-case';
@@ -85,6 +89,8 @@ export class ProvasController {
   }
 
   @Post('parse-upload')
+  @Header('X-Accel-Buffering', 'no')
+  @Header('Cache-Control', 'no-store, no-transform')
   @UseInterceptors(
     FileFieldsInterceptor(
       [
@@ -100,7 +106,8 @@ export class ProvasController {
   parseUpload(
     @CurrentUser() userId: string,
     @UploadedFiles() files: { prova?: Express.Multer.File[]; gabarito?: Express.Multer.File[] },
-    @Body() body: { aiExtraction?: string; progress?: string },
+    @Body() body: { aiExtraction?: string; progress?: string; importId?: string },
+    @Res({ passthrough: true }) response?: Response,
   ) {
     const provaFile = files?.prova?.[0];
     const gabaritoFile = files?.gabarito?.[0];
@@ -111,11 +118,24 @@ export class ProvasController {
     // Gabarito is optional: without it, every question comes back with gabarito "?"
     // for the user to fill in manually.
     if (body?.progress === 'stream') {
-      return streamExamUpload((progress) =>
-        this.parseExamUpload.execute(userId, provaFile, gabaritoFile, allowLlm, progress),
+      const importId =
+        typeof body.importId === 'string' && /^[\da-f-]{36}$/i.test(body.importId)
+          ? body.importId
+          : undefined;
+      return streamExamUpload(
+        (progress) =>
+          this.parseExamUpload.execute(userId, provaFile, gabaritoFile, allowLlm, {
+            ...progress,
+            importId,
+          }),
+        response,
       );
     }
-    return this.parseExamUpload.execute(userId, provaFile, gabaritoFile, allowLlm);
+    return this.parseExamUpload
+      .execute(userId, provaFile, gabaritoFile, allowLlm)
+      .catch((error: unknown) => {
+        throw error instanceof ExamLlmTimeoutError ? examUploadTimeoutResponse() : error;
+      });
   }
 
   // Suggests, per question, the graph CONCEITOs it tests (reusing existing nodes),
@@ -129,7 +149,10 @@ export class ProvasController {
   }
 
   @Post('from-parsed')
-  createFromParsed(@CurrentUser() userId: string, @ZodBody(createProvaFromParsedContract) dto: CreateProvaFromParsedBody) {
+  createFromParsed(
+    @CurrentUser() userId: string,
+    @ZodBody(createProvaFromParsedContract) dto: CreateProvaFromParsedBody,
+  ) {
     return this.createProvaFromParsed.execute(userId, dto);
   }
 
@@ -163,7 +186,10 @@ export class ProvasController {
 
   // Cria o nó EDITAL (título + programa); com provaId, vincula 1:1 à prova.
   @Post('editais')
-  createEditalNode(@CurrentUser() userId: string, @ZodBody(createEditalContract) dto: CreateEditalBody) {
+  createEditalNode(
+    @CurrentUser() userId: string,
+    @ZodBody(createEditalContract) dto: CreateEditalBody,
+  ) {
     return this.createEdital.execute(userId, dto);
   }
 
@@ -203,7 +229,11 @@ export class ProvasController {
   }
 
   @Patch(':id')
-  update(@CurrentUser() userId: string, @Param('id') id: string, @ZodBody(updateProvaContract) dto: UpdateProvaBody) {
+  update(
+    @CurrentUser() userId: string,
+    @Param('id') id: string,
+    @ZodBody(updateProvaContract) dto: UpdateProvaBody,
+  ) {
     return this.updateProva.execute(userId, id, dto);
   }
 

@@ -22,3 +22,10 @@ export interface ExamLlmPort {
 }
 
 export const EXAM_LLM_PORT = Symbol('EXAM_LLM_PORT');
+
+export class ExamLlmTimeoutError extends Error {
+  constructor() {
+    super('Exam extraction provider timed out before completing the batch.');
+    this.name = 'ExamLlmTimeoutError';
+  }
+}

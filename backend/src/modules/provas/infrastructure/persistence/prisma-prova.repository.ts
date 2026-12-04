@@ -120,8 +120,46 @@ export class PrismaProvaRepository implements ProvaRepository {
   }
 
   async delete(id: string): Promise<void> {
-    await this.prisma.prova.delete({ where: { id } });
+    await this.prisma.$transaction((tx) => deleteExamWithExclusiveQuestions(tx, id), {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    });
   }
+}
+
+async function deleteExamWithExclusiveQuestions(
+  tx: Prisma.TransactionClient,
+  examId: string,
+): Promise<void> {
+  const exam = await tx.prova.findUniqueOrThrow({
+    where: { id: examId },
+    select: { usuarioId: true, questoes: { select: { questaoId: true } } },
+  });
+  await tx.prova.delete({ where: { id: examId } });
+  const candidates = exam.questoes.map(({ questaoId }) => questaoId);
+  const exclusive = await tx.questao.findMany({
+    where: { id: { in: candidates }, usuarioId: exam.usuarioId, provasQuestao: { none: {} } },
+    select: { id: true },
+  });
+  const questionIds = exclusive.map(({ id }) => id);
+  await tx.questao.deleteMany({ where: { id: { in: questionIds }, usuarioId: exam.usuarioId } });
+  await deleteExamGraphNodes(tx, exam.usuarioId, examId, questionIds);
+}
+
+async function deleteExamGraphNodes(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  examId: string,
+  questionIds: string[],
+): Promise<void> {
+  await tx.nodeConhecimento.deleteMany({
+    where: {
+      usuarioId: userId,
+      OR: [
+        { tipoNode: 'PROVA', referenciaId: examId },
+        { tipoNode: 'QUESTION', referenciaId: { in: questionIds } },
+      ],
+    },
+  });
 }
 
 const PROVA_DETAIL_INCLUDE = {

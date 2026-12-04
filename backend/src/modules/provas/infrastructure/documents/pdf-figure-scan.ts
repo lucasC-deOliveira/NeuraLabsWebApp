@@ -35,12 +35,14 @@ export interface PdfImage {
 export interface ImageBox {
   name: string;
   bbox: FigureBox;
+  inlineImage?: PdfImage;
 }
 
 const IDENTITY: number[] = [1, 0, 0, 1, 0, 0];
 // pdfjs ImageKind
 const RGB_24BPP = 2;
 const RGBA_32BPP = 3;
+const GRAYSCALE_1BPP = 1;
 const MARKER = /QUEST[ÃAã]O\s*(\d+)/i;
 // A lone alternative letter (image alternatives): "A", "A)", "A." — but not "A"
 // followed by more letters (that would be a text alternative or the stem).
@@ -98,14 +100,22 @@ function isImageOp(fn: number, ops: PdfOps): boolean {
   );
 }
 
-function imageName(args: unknown): string {
-  return Array.isArray(args) && typeof args[0] === 'string' ? args[0] : '';
+function isInlineImage(item: unknown): item is PdfImage {
+  const image = item as Partial<PdfImage> | null | undefined;
+  return (
+    typeof image?.width === 'number' &&
+    typeof image.height === 'number' &&
+    typeof image.kind === 'number' &&
+    ArrayBuffer.isView(image.data)
+  );
 }
 
 function pushBox(boxes: ImageBox[], args: unknown, ctm: number[], minSidePt: number): void {
   const bbox = unitBox(ctm);
   if (bbox.width < minSidePt || bbox.height < minSidePt) return;
-  boxes.push({ name: imageName(args), bbox });
+  const image: unknown = Array.isArray(args) ? args[0] : undefined;
+  if (typeof image === 'string') boxes.push({ name: image, bbox });
+  else if (isInlineImage(image)) boxes.push({ name: '', bbox, inlineImage: image });
 }
 
 /** Walks the operator list tracking the CTM, collecting image boxes ≥ minSidePt. */
@@ -191,7 +201,21 @@ function rgbToRgba(img: PdfImage): Buffer {
 function toRgba(img: PdfImage): Buffer | null {
   if (img.kind === RGBA_32BPP) return Buffer.from(img.data);
   if (img.kind === RGB_24BPP) return rgbToRgba(img);
+  if (img.kind === GRAYSCALE_1BPP) return monochromeToRgba(img);
   return null;
+}
+
+function monochromeToRgba(img: PdfImage): Buffer {
+  const stride = Math.ceil(img.width / 8);
+  const out = Buffer.alloc(img.width * img.height * 4, 255);
+  for (let row = 0; row < img.height; row++) {
+    for (let col = 0; col < img.width; col++) {
+      const pixel = (img.data[row * stride + (col >> 3)] >> (7 - (col & 7))) & 1;
+      const offset = (row * img.width + col) * 4;
+      out.fill(pixel * 255, offset, offset + 3);
+    }
+  }
+  return out;
 }
 
 /** Encodes a decoded pdfjs image to PNG bytes, or null for an unsupported kind. */

@@ -1,3 +1,4 @@
+import type { ExamUploadOptions } from "@contracts/exam-upload-progress";
 import type { ImportedExamResult } from "@contracts/exam-originals";
 // HTTP adapter (infra) — the ONLY place inside src/modules/graph that touches the
 // @/lib/*-api HTTP edge. Implements the application ports by delegating to the
@@ -427,8 +428,8 @@ export class HttpGraphAdapter
     return getTokenUsage();
   }
 
-  parseProvaUpload(provaFile: File, gabaritoFile?: File | null, aiExtraction = true): Promise<ProvaParseResult> {
-    return parseProvaUpload(provaFile, gabaritoFile, aiExtraction);
+  parseProvaUpload(provaFile: File, gabaritoFile?: File | null, aiExtraction = true, progress?: ExamUploadOptions): Promise<ProvaParseResult> {
+    return parseProvaUpload(provaFile, gabaritoFile, aiExtraction, progress);
   }
 
   getProva(provaId: string): Promise<ProvaDetailView | null> {

@@ -17,7 +17,7 @@ const { readVaultStudy, writeVaultStudy, replaceVaultFile } = require("./vault-s
 const { translateFlashcard, requestTranslation } = require("./flashcard-translation");
 const { installVaultAgentSkills } = require("./vault-agent-skills");
 const { listLibraryPdfs, readLibraryPdf, importLibraryPdf } = require("./vault-library-pdfs");
-const { saveExamOriginals, readExamIndex, readExamOriginal, examWordPath } = require("./vault-exam-originals");
+const { saveExamOriginals, readExamIndex, readExamOriginal, examWordPath, listExamOriginalIndexes } = require("./vault-exam-originals");
 const { loadReaderOcr, saveReaderOcr } = require("./reader-ocr");
 const { saveReaderMarkdown } = require("./reader-markdown");
 const { listReaderTranscriptions, readReaderTranscription, readReaderTranscriptionImage, trashReaderTranscription } = require("./reader-transcriptions");
@@ -591,6 +591,7 @@ ipcMain.handle("vault:add-node-media", async (_event, id) => {
 ipcMain.handle("vault:save-exam-originals", (_event, id, originals) => saveExamOriginals(readConfig().vaultPath, id, originals));
 ipcMain.handle("vault:read-exam-index", (_event, id) => readExamIndex(readConfig().vaultPath, id));
 ipcMain.handle("vault:read-exam-original", (_event, id, kind) => readExamOriginal(readConfig().vaultPath, id, kind));
+ipcMain.handle("vault:list-exam-original-indexes", () => listExamOriginalIndexes(readConfig().vaultPath));
 ipcMain.handle("vault:open-exam-word", async (_event, id, kind) => {
   const file = await examWordPath(readConfig().vaultPath, id, kind);
   return file ? (await shell.openPath(file)) === "" : false;

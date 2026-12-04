@@ -24,6 +24,24 @@ const WATERMARK_LINE = /(ENEM\d{4}){3,}/i; // tiled watermark "ENEM2025ENEM2025�
 // repeats such as ENEM's lone alternative letters ("A".."E") and page numbers.
 const REPEAT_MIN_COUNT = 3;
 const REPEAT_MIN_LENGTH = 6;
+const IMAGE_CREDIT_LINE =
+  /^(?:cr[eé]ditos?\b(?:\s+(?:da|do|de)\s+(?:imagem|figura|foto|ilustra[çc][ãa]o))?|(?:fonte|autoria)\s+(?:da|do|de)\s+(?:imagem|figura|foto|ilustra[çc][ãa]o)|foto)\s*:/iu;
+const SOURCE_URL_LINE = /^(?:fonte|dispon[ií]vel em)\s*:\s*(?:https?:\/\/|www\.)\S+\s*$/iu;
+const ACCESS_DATE_LINE = /^acesso em\s*:\s*\d{1,2}\b/iu;
+
+function withoutImageCredits(lines: string[]): string[] {
+  let inCredit = false;
+  return lines.filter((line) => {
+    const text = line.trim();
+    if (IMAGE_CREDIT_LINE.test(text) || SOURCE_URL_LINE.test(text)) {
+      inCredit = true;
+      return false;
+    }
+    if (inCredit && ACCESS_DATE_LINE.test(text)) return false;
+    inCredit = false;
+    return true;
+  });
+}
 
 /** Everything from the first question (or section divider) onward. */
 function dropCover(raw: string): string {
@@ -64,12 +82,19 @@ function isNoiseLine(line: string, repeated: Set<string>): boolean {
  * Collapses runs of blank lines. Pure.
  * @example cleanExamText(rawPdfText) // → só o miolo de questões
  */
-export function cleanExamText(raw: string): string {
-  const lines = dropCover(raw).split('\n');
+export function cleanExamText(raw: string, spacing?: 'separate-wrapped-words'): string {
+  const lines = withoutImageCredits(dropCover(raw).split('\n'));
   const repeated = repeatedLines(lines);
-  return lines
+  const cleaned = lines
     .filter((line) => !isNoiseLine(line, repeated))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+  // Current import readers don't guarantee the trailing spaces legacy PDF text used
+  // to distinguish a wrapped word from a boundary between two words.
+  return spacing
+    ? cleaned
+        .replace(/\u00ad[ \t]*\r?\n[ \t]*(?=\p{L})/gu, '')
+        .replace(/([^\s\u00ad‐‑-])\r?\n(?=[^\r\n])/gu, '$1 \n')
+    : cleaned;
 }

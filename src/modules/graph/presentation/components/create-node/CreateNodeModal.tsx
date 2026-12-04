@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import type { ExamUploadProgress } from "@contracts/exam-upload-progress";
 import { archiveImportedExam } from "@/lib/exam-originals";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -101,6 +102,11 @@ export function CreateNodeModal({ open, onOpenChange, grafoId, parentIds = NO_PA
   const [provaSearchQuery, setProvaSearchQuery] = useState<string>("");
   const [provaUploadStep, setProvaUploadStep] = useState<"files" | "reviewing" | "review">("files");
   const [provaFile, setProvaFile] = useState<File | null>(null);
+  const [provaProgress, setProvaProgress] = useState<ExamUploadProgress>({ stage: "upload", percent: null });
+  const [provaError, setProvaError] = useState<string | null>(null);
+  const provaUploadRequest = useRef<AbortController | null>(null);
+  const provaImportId = useRef<string | null>(null);
+  useEffect(() => () => provaUploadRequest.current?.abort(), [open]);
   const [gabaritoFile, setGabaritoFile] = useState<File | null>(null);
   const [editalFile, setEditalFile] = useState<File | null>(null);
   const [editalProvaId, setEditalProvaId] = useState<string>("");
@@ -175,6 +181,9 @@ export function CreateNodeModal({ open, onOpenChange, grafoId, parentIds = NO_PA
   }, [availableItems.flashcards, searchQuery]);
 
   const resetForm = (): void => {
+    provaUploadRequest.current?.abort();
+    provaImportId.current = null;
+    setProvaError(null);
     setActiveTab("create");
     setSelectedType("");
     setAiSuggestions([]);
@@ -337,10 +346,19 @@ export function CreateNodeModal({ open, onOpenChange, grafoId, parentIds = NO_PA
 
   const submitProvaParse = async (): Promise<void> => {
     if (!provaFile) return void toast.error("Selecione o arquivo da prova");
+    const request = new AbortController();
+    provaUploadRequest.current = request;
+    setProvaError(null);
+    setProvaProgress({ stage: "upload", percent: null });
     setProvaUploadStep("reviewing");
     setLoading(true);
     try {
-      const result = await graphHttp.parseProvaUpload(provaFile, gabaritoFile, aiConfig.aiExtraction);
+      const result = await graphHttp.parseProvaUpload(provaFile, gabaritoFile, aiConfig.aiExtraction, {
+        onProgress: setProvaProgress,
+        signal: request.signal,
+        importId: provaImportId.current ??= crypto.randomUUID(),
+      });
+      if (request.signal.aborted) return;
       sourceQuestions.current = result.questoes;
       setParsedQuestoes(result.questoes);
       setParsedTitulo(result.tituloSugerido ?? "");
@@ -348,10 +366,14 @@ export function CreateNodeModal({ open, onOpenChange, grafoId, parentIds = NO_PA
       void formatQuestoesInBackground(result.questoes);
       if (aiConfig.sugerirConceitos) void loadConceitoSuggestions(result.questoes);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro ao processar arquivos");
+      if (request.signal.aborted) return;
+      setProvaError(e instanceof Error ? e.message : "Erro ao processar arquivos");
       setProvaUploadStep("files");
     } finally {
-      setLoading(false);
+      if (provaUploadRequest.current === request) {
+        provaUploadRequest.current = null;
+        setLoading(false);
+      }
     }
   };
 
@@ -517,10 +539,12 @@ export function CreateNodeModal({ open, onOpenChange, grafoId, parentIds = NO_PA
       selectedProvaId,
       setSelectedProvaId,
       uploadStep: provaUploadStep,
+      progress: provaProgress,
+      importError: provaError,
       provaFile,
-      setProvaFile,
+      setProvaFile: (file) => { provaImportId.current = null; setProvaError(null); setProvaFile(file); },
       gabaritoFile,
-      setGabaritoFile,
+      setGabaritoFile: (file) => { provaImportId.current = null; setProvaError(null); setGabaritoFile(file); },
       editalFile,
       setEditalFile,
       parsedTitulo,

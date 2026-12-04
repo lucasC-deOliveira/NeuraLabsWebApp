@@ -223,9 +223,10 @@ export function NewQuestaoPage() {
 
         <div className="space-y-2">
           <Label htmlFor="explicacao">
-            Explicação <span className="text-zinc-400 text-xs">(opcional)</span>
+            Como resolver passo a passo <span className="text-zinc-400 text-xs">(opcional)</span>
           </Label>
-          <Textarea id="explicacao" value={explicacao} onChange={(e) => setExplicacao(e.target.value)} placeholder="Por que esta é a resposta correta..." rows={2} className="resize-none" />
+          <Textarea id="explicacao" value={explicacao} onChange={(e) => setExplicacao(e.target.value)}
+            placeholder="1. Escreva o primeiro passo em Markdown…" rows={4} />
         </div>
 
         <div className="flex justify-end gap-3 pt-2">

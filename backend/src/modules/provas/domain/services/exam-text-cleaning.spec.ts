@@ -2,11 +2,27 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanExamText } from './exam-text-cleaning';
+import { extractExamQuestions } from './extract-exam-questions';
 
 // Texto real extraído das 4 primeiras páginas de um caderno do ENEM 2025 (pdf-parse).
 const enem = readFileSync(join(__dirname, '__fixtures__/enem-4pages.txt'), 'utf8');
 
 describe('cleanExamText', () => {
+  it('keeps word boundaries in imported stems and alternatives without trailing PDF spaces', () => {
+    const raw =
+      'QUESTÃO 12\nObserve a imagem\nFonte da imagem: Acervo\ne responda à questão.\nA) Primeira\nresposta\nB) Micro-\nondas\nC) Terceira\nD) Quarta\nE) Quinta';
+    const [question] = extractExamQuestions(cleanExamText(raw, 'separate-wrapped-words'));
+    expect(question.enunciado).toBe('Observe a imagem e responda à questão.');
+    expect(question.alternativas?.[0].texto).toBe('Primeira resposta');
+    expect(question.alternativas?.[1].texto).toBe('Micro-ondas');
+  });
+  it('removes image credits and their source metadata while preserving the caption', () => {
+    const raw =
+      'QUESTÃO 12\nObserve a imagem.\nFigura 1: Ciclo da água\nFonte da imagem: Acervo Nacional\nDisponível em: https://example.test/foto\nAcesso em: 12 mar. 2025.\nQual é a etapa representada?';
+    expect(cleanExamText(raw)).toBe(
+      'QUESTÃO 12\nObserve a imagem.\nFigura 1: Ciclo da água\nQual é a etapa representada?',
+    );
+  });
   it('drops the cover/instructions before the first question', () => {
     const cleaned = cleanExamText(enem);
     expect(cleaned).toMatch(/^QUEST[ÃA]O\s*91/i);

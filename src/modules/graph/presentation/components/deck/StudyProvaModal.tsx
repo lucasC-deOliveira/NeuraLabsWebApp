@@ -3,9 +3,12 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Loader2Icon, CheckCircle2Icon, XCircleIcon, GraduationCapIcon, ClockIcon } from "lucide-react";
+import { Loader2Icon, CheckCircle2Icon, XCircleIcon, GraduationCapIcon, ClockIcon, SparklesIcon } from "lucide-react";
+import { ImproveQuestaoModal } from "../ai/ImproveQuestaoModal";
 import { graphHttp } from "@/modules/graph/infra/http";
 import { MarkdownContent } from "@/components/markdown-content";
+import { useArchivedExamLinks } from "@/components/exam-original-view";
+import { QuestionResolutionButton } from "@/components/questao/ImproveQuestionButton";
 import type { QuestaoAlternativa, AnswerDraft, ExamProgress, ExamProgressPort, GraphExamStudyPort, QuestaoView } from "@/modules/graph/application/ports/graph-prova.port";
 
 // Quiz/simulado: shows each answerable question without the answer, the user
@@ -75,6 +78,7 @@ async function restoreExamProgress(
 }
 
 export function StudyProvaModal({ open, onOpenChange, provaId, questaoId, studyPort }: StudyProvaModalProps) {
+  const originals = useArchivedExamLinks(open);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [questoes, setQuestoes] = useState<QuizQuestao[]>([]);
@@ -92,6 +96,7 @@ export function StudyProvaModal({ open, onOpenChange, provaId, questaoId, studyP
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [progressNotice, setProgressNotice] = useState<string | null>(null);
   const [checkpointFailed, setCheckpointFailed] = useState(false);
+  const [questionEditor, setQuestionEditor] = useState<"improvement" | "resolution" | null>(null);
   const localExamId = questaoId === null ? provaId : null;
   const progressPort = studyPort?.progress;
 
@@ -99,6 +104,7 @@ export function StudyProvaModal({ open, onOpenChange, provaId, questaoId, studyP
   const key = open ? [provaId, questaoId, restartCount].join("|") : "";
   if (key !== loadKey) {
     setLoadKey(key);
+    setQuestionEditor(null);
     setIdx(0); setSelected(null); setRevealed(false); setAcertos(0); setFinished(false);
     setTotalSeconds(0); setQuestaoSeconds(0); setAnswers([]);
     setAttemptStatus(null);
@@ -213,6 +219,20 @@ export function StudyProvaModal({ open, onOpenChange, provaId, questaoId, studyP
           questionSeconds={questaoSeconds} totalSeconds={totalSeconds} />
 
         <div className="min-h-0 flex-1 overflow-y-auto">
+          {active && questao && (
+            <div className="mb-2 flex flex-wrap items-center gap-3">
+              {provaId && originals.examSource(provaId)}
+              {originals.questionSource(questao.id)}
+            </div>
+          )}
+          {active && revealed && questao && (!studyPort || studyPort.saveQuestionImprovement) && (
+            <div className="mb-2 flex flex-wrap justify-end gap-1">
+              <Button size="sm" variant="ghost" onClick={() => setQuestionEditor("improvement")}>
+                <SparklesIcon /> Melhorar com IA
+              </Button>
+              <QuestionResolutionButton onOpen={() => setQuestionEditor("resolution")} />
+            </div>
+          )}
           <QuizContent
             error={loadError}
             loading={loading}
@@ -242,6 +262,16 @@ export function StudyProvaModal({ open, onOpenChange, provaId, questaoId, studyP
             onClose={() => changeOpen(false)}
           />
         </DialogFooter>
+        {originals.dialog}
+        {questionEditor && questao && (
+          <ImproveQuestaoModal key={questao.id} open resolutionOnly={questionEditor === "resolution"}
+            onOpenChange={(next) => { if (!next) setQuestionEditor(null); }}
+            questaoId={questao.id} studyQuestion={questao} saveImprovement={studyPort?.saveQuestionImprovement}
+            onApplied={(result) => setQuestoes((current) => current.map((question) => question.id === questao.id
+              ? { ...question, ...result, alternativas: question.alternativas === null && result.alternativas.length === 0
+                ? null : result.alternativas }
+              : question))} />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -371,7 +401,10 @@ function QuizQuestion({ questao, selected, revealed, onSelect }: {
           />
         ))}
       </div>
-      {revealed && questao.explicacao && <div className="rounded-md bg-muted p-3 text-sm"><MarkdownContent>{questao.explicacao}</MarkdownContent></div>}
+      {revealed && questao.explicacao && <section className="rounded-md bg-muted p-3 text-sm">
+        <h3 className="font-medium">Como resolver passo a passo</h3>
+        <MarkdownContent>{questao.explicacao}</MarkdownContent>
+      </section>}
     </div>
   );
 }

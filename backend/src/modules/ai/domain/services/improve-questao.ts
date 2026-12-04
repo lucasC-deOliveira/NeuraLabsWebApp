@@ -30,7 +30,7 @@ export const QUESTAO_OP_INSTRUCTIONS: Record<ImproveOperation, string> = {
   format:
     '- Formatação e estrutura: organize o enunciado e as alternativas com clareza, remova ruído. NÃO invente conteúdo.',
   markdown:
-    '- Estilo Markdown: use **negrito** em termos-chave, `código` em símbolos/fórmulas e listas quando fizer sentido.',
+    '- Estilo Markdown: use **negrito** em termos-chave, LaTeX para fórmulas e blocos de três crases com linguagem para código.',
   content:
     '- Conteúdo: corrija erros de português e melhore a clareza, mantendo o sentido. NÃO invente fatos nem mude qual alternativa é a correta.',
 };
@@ -54,6 +54,23 @@ export function improveQuestaoMessages(
   return [
     { role: 'system', content: SYSTEM_PROMPT },
     { role: 'user', content: user },
+  ];
+}
+
+/** Requests only a Markdown walkthrough, e.g. questionResolutionMessages(content). */
+export function questionResolutionMessages(content: QuestaoContent): LlmMessage[] {
+  const system = [
+    'Escreva como resolver a questão passo a passo, em português e em Markdown, com uma lista numerada.',
+    'Explique o método, desenvolva o raciocínio e relacione a conclusão ao gabarito. Se houver incoerência ou faltar informação, indique isso sem inventar dados.',
+    'Para questões matemáticas, mostre todas as transformações: fórmula inicial, substituições, operações aritméticas, simplificações e resultado. Escreva uma transformação por linha e diga qual operação ou propriedade foi usada. Mostre as condições de validade quando relevantes, como domínio, denominadores não nulos, mudanças de sinal em desigualdades e verificação de raízes.',
+    'Use um bloco LaTeX com aligned para encadear igualdades ou implicações quando fizer sentido. Exemplo: de $2x+3=9$, subtraia $3$ dos dois lados para obter $2x=6$ e depois divida os dois lados por $2$ para obter $x=3$. O macete é complementar: mantenha o cálculo completo na resolução.',
+    'Após os passos, adicione a seção "### Macetes para resolver rápido" apenas se houver atalhos úteis para esta questão. Explique quando cada atalho funciona e a armadilha mais comum. Evite adivinhações e regras sem fundamento.',
+    'Use $...$ para fórmulas inline e $$ em linhas próprias para fórmulas em bloco. Para código com várias linhas, use três crases, a linguagem e a indentação correta.',
+    'Responda apenas com JSON no formato {"explicacao": string}.',
+  ].join(' ');
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: JSON.stringify(content) },
   ];
 }
 

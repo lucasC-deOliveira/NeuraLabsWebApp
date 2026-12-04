@@ -23,6 +23,8 @@ import { QuestoesFilters } from "./components/QuestoesFilters";
 import { QuestaoCard } from "./components/QuestaoCard";
 import { QuestaoItemAnalyticsModal } from "@/modules/analytics/presentation/components/modals/QuestaoItemAnalyticsModal";
 import { StudyProvaModal } from "@/modules/graph/presentation/components/deck/StudyProvaModal";
+import { ImproveQuestaoModal } from "@/modules/graph/presentation/components/ai/ImproveQuestaoModal";
+import { useArchivedExamLinks } from "@/components/exam-original-view";
 import { MiniGraphModal } from "@/components/mini-graph/MiniGraphModal";
 import type { QuestaoListItem } from "../domain/questao.types";
 import { invalidateQuestoesList } from "./services/questoes-cache";
@@ -53,10 +55,12 @@ function EmptyState() {
 
 export function QuestoesListPage() {
   const { questoes, loading, reload } = useQuestoesList();
+  const originals = useArchivedExamLinks();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [analyticsId, setAnalyticsId] = useState<string | null>(null);
   const [studyId, setStudyId] = useState<string | null>(null);
+  const [questionEditor, setQuestionEditor] = useState<{ id: string; resolutionOnly: boolean } | null>(null);
   const [graphQuestao, setGraphQuestao] = useState<QuestaoListItem | null>(null);
   const [criteria, setCriteria] = useState<QuestaoCriteria>(DEFAULT_QUESTAO_CRITERIA);
   const [page, setPage] = useState(1);
@@ -144,6 +148,9 @@ export function QuestoesListPage() {
                   onDelete={() => handleDelete(q.id)}
                   onAnalytics={() => setAnalyticsId(q.id)}
                   onStudy={() => setStudyId(q.id)}
+                  onImprove={() => setQuestionEditor({ id: q.id, resolutionOnly: false })}
+                  onResolve={() => setQuestionEditor({ id: q.id, resolutionOnly: true })}
+                  source={originals.questionSource(q.id)}
                   onGraph={() => setGraphQuestao(q)}
                   onSelectTag={selectTag}
                 />
@@ -153,11 +160,18 @@ export function QuestoesListPage() {
           <Pagination page={paged.page} totalPages={paged.totalPages} onPage={setPage} />
         </>
       )}
+      {originals.dialog}
       <QuestaoItemAnalyticsModal
         open={analyticsId !== null}
         onOpenChange={(open) => !open && setAnalyticsId(null)}
         questaoId={analyticsId}
       />
+      {questionEditor && <ImproveQuestaoModal open questaoId={questionEditor.id} resolutionOnly={questionEditor.resolutionOnly}
+        onOpenChange={(open) => { if (!open) setQuestionEditor(null); }}
+        onApplied={() => {
+          invalidateQuestoesList();
+          void reload().catch(() => toast.error("Questão salva. Não foi possível atualizar a lista."));
+        }} />}
       <StudyProvaModal
         open={studyId !== null}
         onOpenChange={(open) => !open && setStudyId(null)}

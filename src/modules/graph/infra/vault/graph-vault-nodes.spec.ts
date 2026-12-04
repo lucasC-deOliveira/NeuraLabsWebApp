@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { parseNode, serializeNode } from "@/lib/vault-format";
 import type { VaultFile, VaultGraphFolder, VaultGraphMarkdownWrite } from "@/lib/vault-bridge";
 import { updateNode } from "../../application/use-cases/update-node";
-import { makeVaultGraphNodeEditor, prepareVaultNodeEdit, type VaultNodeFiles } from "./graph-vault-nodes";
+import { makeVaultGraphNodeEditor, makeVaultStudyQuestionSaver, prepareVaultNodeEdit, type VaultNodeFiles } from "./graph-vault-nodes";
+import type { QuestaoView } from "../../application/ports/graph-prova.port";
 
 class FakeGraphNodeFiles implements VaultNodeFiles {
   copy: string | null = null;
@@ -35,6 +36,25 @@ class FakeGraphNodeFiles implements VaultNodeFiles {
 }
 
 const edit = { grafoId: "graph-1", group: "CONCEITO", nodeId: "node-1", fields: { nome: " After ", descricao: "" } };
+
+it("applies an approved vault question improvement without changing the answer key", async () => {
+  const files = new FakeGraphNodeFiles();
+  const question: QuestaoView = {
+    id: "q1", tipo: "MULTIPLA_ESCOLHA", enunciado: "Original", gabarito: "A",
+    alternativas: [{ letra: "A", texto: "Correct" }], explicacao: null, conceitoNome: null,
+  };
+  files.content = serializeNode({
+    ...question, tipo: "QUESTION", tipoQuestao: question.tipo, grafoId: "graph-1",
+    alternativas: question.alternativas ?? [], relacoes: [],
+  });
+  const apply = makeVaultStudyQuestionSaver(files, "graph-1");
+  const suggestion = {
+    enunciado: "Improved", alternativas: [{ letra: "A", texto: "Correct answer" }], explicacao: "Reason",
+  };
+  await apply(question, suggestion);
+  expect(parseNode(files.content)).toMatchObject({ ...suggestion, gabarito: "A", id: "q1" });
+  await expect(apply(question, suggestion)).rejects.toThrow("mudou no vault");
+});
 
 describe("vault graph node editor", () => {
   it("previews the affected vault graphs and rejects a save if membership changed", async () => {

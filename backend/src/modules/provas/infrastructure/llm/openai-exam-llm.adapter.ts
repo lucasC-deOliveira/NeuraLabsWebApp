@@ -1,7 +1,8 @@
-import { BadRequestException, GatewayTimeoutException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { OpenAI } from 'openai';
 import { ResolveAiConfigUseCase } from '../../../settings/application/use-cases/resolve-ai-config.use-case';
 import type { ExamLlmMessage, ExamLlmPort, ExamLlmRequest } from '../../domain/ports/exam-llm';
+import { ExamLlmTimeoutError } from '../../domain/ports/exam-llm';
 import { TokenUsageService, type RawUsage } from '../../../../token-usage/token-usage.service';
 
 // Minimal slice of the OpenAI chat API this adapter relies on — keeps the SDK's
@@ -27,6 +28,7 @@ export interface ChatClient {
 }
 
 const DEFAULT_TEMPERATURE = 0.1;
+const EXAM_PROVIDER_TIMEOUT_MS = 30 * 60_000;
 
 // ACL over OpenAI for exam parsing: resolves the user's config (key/baseUrl/model)
 // and runs a JSON-object chat completion. The only place that imports the SDK.
@@ -58,15 +60,20 @@ export class OpenAiExamLlmAdapter implements ExamLlmPort {
 
   // Seam for tests; production builds a real OpenAI client.
   protected createClient(config: { apiKey: string; baseURL: string }): ChatClient {
-    return new OpenAI({ ...config, timeout: 120_000, maxRetries: 0 }) as unknown as ChatClient;
+    return new OpenAI({
+      ...config,
+      timeout: EXAM_PROVIDER_TIMEOUT_MS,
+      maxRetries: 0,
+    }) as unknown as ChatClient;
   }
 }
 
 function handleExamProviderError(error: unknown): never {
-  if (error instanceof OpenAI.APIConnectionTimeoutError) {
-    throw new GatewayTimeoutException(
-      'O provedor de IA demorou mais de 2 minutos em um lote de questões.',
-    );
+  if (
+    error instanceof OpenAI.APIConnectionTimeoutError ||
+    (error instanceof OpenAI.APIError && [408, 504].includes(error.status ?? 0))
+  ) {
+    throw new ExamLlmTimeoutError();
   }
   throw error;
 }

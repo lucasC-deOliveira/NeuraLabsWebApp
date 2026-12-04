@@ -23,6 +23,7 @@ export interface ImproveQuestaoInput {
   gabarito: string;
   explicacao: string;
   operations: ImproveFlashcardOperation[];
+  resolutionOnly?: boolean;
 }
 export interface ImprovedQuestao {
   enunciado: string;

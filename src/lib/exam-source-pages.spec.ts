@@ -16,6 +16,20 @@ describe("locateExamQuestionPages", () => {
     ])).toEqual({ "question-91": 2 });
   });
 
+  it("recognizes split ENEM headings on the same page and uses the physical page number", () => {
+    expect(locateExamQuestionPages(["Capa", "Q U E S T Ã O\n093   QUESTÃO094"], [
+      { id: "a", numero: 93, enunciado: "Observe a imagem." },
+      { id: "b", numero: 94, enunciado: "Observe a imagem." },
+    ])).toEqual({ a: 2, b: 2 });
+  });
+
+  it("recovers a saved question using two alternatives when its wording changed", () => {
+    expect(locateExamQuestionPages(["Capa", "Sempre ocorre em regiões de clima temperado", "Sempre ocorre em regiões de clima temperado\nDepende exclusivamente do volume de chuva"], [{
+      id: "saved", enunciado: "Texto da questão editado após a importação.",
+      alternativas: [{ texto: "Sempre ocorre em regiões de clima temperado" }, { texto: "Depende exclusivamente do volume de chuva" }],
+    }])).toEqual({ saved: 3 });
+  });
+
   it("omits ambiguous matches and pages without readable text", () => {
     const stem = "Julgue a afirmativa sobre a legislação.";
     expect(locateExamQuestionPages([stem, stem, ""], [

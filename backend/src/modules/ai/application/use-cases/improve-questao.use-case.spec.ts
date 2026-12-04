@@ -24,6 +24,26 @@ const input = {
 };
 
 describe('ImproveQuestaoUseCase', () => {
+  it('generates a Markdown walkthrough without altering the question or choices', async () => {
+    const explanation = '1. Evaluate $x^2$.';
+    const llm = new FakeLlm(
+      JSON.stringify({ enunciado: 'Unexpected edit', explicacao: explanation }),
+    );
+    const result = await new ImproveQuestaoUseCase(llm).execute('u1', {
+      ...input,
+      operations: [],
+      resolutionOnly: true,
+    });
+    expect(result).toEqual({
+      enunciado: input.enunciado,
+      alternativas: input.alternativas,
+      explicacao: explanation,
+    });
+    expect(llm.lastRequest?.messages[0].content).toContain('$...$');
+    expect(llm.lastRequest?.messages[0].content).toContain('Macetes para resolver rápido');
+    expect(llm.lastRequest?.messages[0].content).toContain('uma transformação por linha');
+  });
+
   it('returns the improved question, preserving the answer key', async () => {
     const llm = new FakeLlm(
       JSON.stringify({

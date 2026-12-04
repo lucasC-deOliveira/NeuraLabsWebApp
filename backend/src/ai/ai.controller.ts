@@ -411,6 +411,7 @@ export class AiController {
       gabarito: string;
       explicacao: string;
       operations: unknown;
+      resolutionOnly?: unknown;
     },
   ) {
     return this.improveQuestaoUseCase.execute(userId, body);

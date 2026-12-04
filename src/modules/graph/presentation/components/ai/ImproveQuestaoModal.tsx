@@ -14,12 +14,16 @@ import type { ImproveFlashcardOperation, ImprovedQuestao } from "@/modules/graph
 import type { QuestaoView } from "@/modules/graph/application/ports/graph-prova.port";
 import { DEFAULT_IMPROVE_OPS } from "./improve-ops";
 import { ImproveFooter, ImproveLoadingRow, ImproveOptions } from "./improve-parts";
+import { QuestionResolutionEditor } from "./QuestionResolutionEditor";
 
 interface ImproveQuestaoModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   questaoId: string | null;
-  onApplied: () => void;
+  onApplied: (result: ImprovedQuestao) => void;
+  studyQuestion?: QuestaoView;
+  resolutionOnly?: boolean;
+  saveImprovement?: (original: QuestaoView, result: ImprovedQuestao) => Promise<void>;
 }
 
 type Questao = { tipo: string; enunciado: string; alternativas: QuestaoAlternativa[]; gabarito: string; explicacao: string };
@@ -34,9 +38,11 @@ function toQuestao(q: QuestaoView): Questao {
   };
 }
 
-export function ImproveQuestaoModal({ open, onOpenChange, questaoId, onApplied }: ImproveQuestaoModalProps) {
+export function ImproveQuestaoModal({ open, onOpenChange, questaoId, onApplied, studyQuestion, saveImprovement, resolutionOnly = false }: ImproveQuestaoModalProps) {
   const [loading, setLoading] = useState(true);
-  const [original, setOriginal] = useState<Questao | null>(null);
+  const [loadedQuestion, setLoadedQuestion] = useState<Questao | null>(null);
+  const original = studyQuestion ? toQuestao(studyQuestion) : loadedQuestion;
+  const isLoading = !studyQuestion && loading;
   const [ops, setOps] = useState<Set<ImproveFlashcardOperation>>(new Set(DEFAULT_IMPROVE_OPS));
   const [improving, setImproving] = useState(false);
   const [result, setResult] = useState<ImprovedQuestao | null>(null);
@@ -46,19 +52,19 @@ export function ImproveQuestaoModal({ open, onOpenChange, questaoId, onApplied }
   const loadKey = open && questaoId ? questaoId : "";
   if (loadKey !== prevKey) {
     setPrevKey(loadKey);
-    if (loadKey) { setLoading(true); setOriginal(null); setResult(null); setImproving(false); setOps(new Set(DEFAULT_IMPROVE_OPS)); }
+    if (loadKey) { setLoading(true); setLoadedQuestion(null); setResult(null); setImproving(false); setOps(new Set(DEFAULT_IMPROVE_OPS)); }
   }
 
   useEffect(() => {
-    if (!open || !questaoId) return;
+    if (!open || !questaoId || studyQuestion) return;
     let active = true;
     graphHttp
       .getQuestao(questaoId)
-      .then((q) => { if (active) setOriginal(q ? toQuestao(q) : null); })
-      .catch(() => { if (active) setOriginal(null); })
+      .then((q) => { if (active) setLoadedQuestion(q ? toQuestao(q) : null); })
+      .catch(() => { if (active) setLoadedQuestion(null); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [open, questaoId]);
+  }, [open, questaoId, studyQuestion]);
 
   const toggleOp = (id: ImproveFlashcardOperation) =>
     setOps((prev) => {
@@ -80,17 +86,37 @@ export function ImproveQuestaoModal({ open, onOpenChange, questaoId, onApplied }
     }
   };
 
-  const apply = async () => {
-    if (!result || !questaoId) return;
+  const generateResolution = async (): Promise<string | null> => {
+    if (!original) return null;
+    setImproving(true);
+    try {
+      const suggestion = await graphHttp.improveQuestao({ ...original, operations: [], resolutionOnly: true });
+      if (!suggestion.explicacao.trim() || suggestion.explicacao === original.explicacao) {
+        toast.error("A IA não retornou uma nova resolução.");
+        return null;
+      }
+      return suggestion.explicacao;
+    } catch {
+      toast.error("Não foi possível gerar a resolução. Confira o provedor de IA.");
+      return null;
+    } finally {
+      setImproving(false);
+    }
+  };
+
+  const apply = async (next: ImprovedQuestao | null) => {
+    if (!next || !questaoId) return;
     setApplying(true);
     try {
-      await graphHttp.updateQuestao(questaoId, {
-        enunciado: result.enunciado,
-        alternativas: result.alternativas,
-        explicacao: result.explicacao,
+      if (studyQuestion && saveImprovement) await saveImprovement(studyQuestion, next);
+      else if (resolutionOnly) await graphHttp.updateQuestao(questaoId, { explicacao: next.explicacao });
+      else await graphHttp.updateQuestao(questaoId, {
+        enunciado: next.enunciado,
+        alternativas: next.alternativas,
+        explicacao: next.explicacao,
       });
-      toast.success("Questão atualizada com a versão melhorada.");
-      onApplied();
+      toast.success(resolutionOnly ? "Resolução salva." : "Questão atualizada com a versão melhorada.");
+      onApplied(next);
       onOpenChange(false);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erro ao salvar a questão.");
@@ -106,18 +132,22 @@ export function ImproveQuestaoModal({ open, onOpenChange, questaoId, onApplied }
         <DialogHeader className="shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <SparklesIcon className="size-4 text-violet-500" />
-            Melhorar questão com IA
+            {resolutionOnly ? "Resolução" : "Melhorar questão com IA"}
           </DialogTitle>
           <DialogDescription>
-            Preserva o gabarito e as alternativas. A IA reescreve em markdown e você revisa antes de aplicar.
+            {resolutionOnly ? "Escreva ou gere uma resolução passo a passo."
+              : "Preserva o gabarito e as alternativas. A IA reescreve em markdown e você revisa antes de aplicar."}
           </DialogDescription>
         </DialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto py-4">
-          <Body loading={loading} original={original} improving={improving} result={result} ops={ops} onToggle={toggleOp} />
+          {resolutionOnly && original && !isLoading
+            ? <QuestionResolutionEditor text={original.explicacao} busy={busy} onGenerate={generateResolution}
+                onSave={(explicacao) => apply({ enunciado: original.enunciado, alternativas: original.alternativas, explicacao })} />
+            : <Body loading={isLoading} original={original} improving={improving} result={result} ops={ops} onToggle={toggleOp} />}
         </div>
 
-        {original && !loading && (
+        {original && !isLoading && !resolutionOnly && (
           <ImproveFooter
             hasResult={!!result}
             improving={improving}
@@ -125,7 +155,7 @@ export function ImproveQuestaoModal({ open, onOpenChange, questaoId, onApplied }
             canImprove={ops.size > 0}
             onAdjust={() => setResult(null)}
             onImprove={improve}
-            onApply={apply}
+            onApply={() => void apply(result)}
           />
         )}
       </DialogContent>

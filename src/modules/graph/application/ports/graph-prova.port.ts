@@ -1,3 +1,4 @@
+import type { ExamUploadOptions } from "@contracts/exam-upload-progress";
 import type { ImportedExamResult } from "@contracts/exam-originals";
 // Port (application boundary) for the exam (prova) upload/parse flow. Only infra/
 // implements it (ACL over @/lib/provas-api). DTOs mirror the provas-api shapes but
@@ -133,7 +134,7 @@ export interface GraphProvaPort {
   listEditais(): Promise<EditalItemView[]>;
   // gabaritoFile é opcional: sem ele, cada questão volta com gabarito "?" para o
   // usuário informar a alternativa correta manualmente.
-  parseProvaUpload(provaFile: File, gabaritoFile?: File | null, aiExtraction?: boolean): Promise<ProvaParseResult>;
+  parseProvaUpload(provaFile: File, gabaritoFile?: File | null, aiExtraction?: boolean, progress?: ExamUploadOptions): Promise<ProvaParseResult>;
   // Melhora TODAS as questões extraídas numa chamada (formatação/markdown/conteúdo).
   improveProvaQuestoes(
     questoes: ImproveBatchQuestaoInput[],
@@ -187,4 +188,7 @@ export interface ExamProgressPort {
 
 export type GraphExamStudyPort = Pick<GraphProvaPort, "getProva" | "getQuestao" | "recordProvaAttempt"> & {
   progress?: ExamProgressPort;
+  saveQuestionImprovement?: (
+    original: QuestaoView, result: { enunciado: string; alternativas: QuestaoAlternativa[]; explicacao: string },
+  ) => Promise<void>;
 };

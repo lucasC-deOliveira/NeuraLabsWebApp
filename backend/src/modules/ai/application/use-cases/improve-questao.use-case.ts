@@ -4,6 +4,7 @@ import {
   improveQuestaoMaxTokens,
   normalizeOperations,
   parseImprovedQuestao,
+  questionResolutionMessages,
   type ImprovedQuestao,
   type QuestaoContent,
 } from '../../domain/services/improve-questao';
@@ -11,6 +12,17 @@ import type { LlmPort } from '../../domain/ports/llm-port';
 
 export interface ImproveQuestaoInput extends QuestaoContent {
   operations: unknown; // validado em normalizeOperations
+  resolutionOnly?: unknown;
+}
+
+function questionContent(input: ImproveQuestaoInput): QuestaoContent {
+  return {
+    tipo: input.tipo ?? '',
+    enunciado: input.enunciado ?? '',
+    alternativas: Array.isArray(input.alternativas) ? input.alternativas : [],
+    gabarito: input.gabarito ?? '',
+    explicacao: input.explicacao ?? '',
+  };
 }
 
 /**
@@ -23,19 +35,19 @@ export class ImproveQuestaoUseCase {
   constructor(private readonly llm: LlmPort) {}
 
   async execute(userId: string, input: ImproveQuestaoInput): Promise<ImprovedQuestao> {
-    const operations = normalizeOperations(input.operations);
-    const content: QuestaoContent = {
-      tipo: input.tipo ?? '',
-      enunciado: input.enunciado ?? '',
-      alternativas: Array.isArray(input.alternativas) ? input.alternativas : [],
-      gabarito: input.gabarito ?? '',
-      explicacao: input.explicacao ?? '',
-    };
+    const content = questionContent(input);
+    const resolutionOnly = input.resolutionOnly === true;
+    const messages = resolutionOnly
+      ? questionResolutionMessages(content)
+      : improveQuestaoMessages(content, normalizeOperations(input.operations));
     const raw = await this.llm.complete({
       userId,
-      maxTokens: improveQuestaoMaxTokens(content),
-      messages: improveQuestaoMessages(content, operations),
+      maxTokens: resolutionOnly ? 2500 : improveQuestaoMaxTokens(content),
+      messages,
     });
-    return parseImprovedQuestao(parseAiJson(raw || '{}'), content);
+    const improved = parseImprovedQuestao(parseAiJson(raw || '{}'), content);
+    if (!resolutionOnly) return improved;
+    const { enunciado, alternativas } = content;
+    return { enunciado, alternativas, explicacao: improved.explicacao };
   }
 }
