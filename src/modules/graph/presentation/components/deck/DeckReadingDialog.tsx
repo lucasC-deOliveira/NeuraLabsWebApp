@@ -14,8 +14,9 @@ const resizeHandles = {
 type ResizeEdge = keyof typeof resizeHandles;
 
 /** Keeps deck width and card text in sync. Use inside a Dialog around the deck content. */
-export function DeckReadingDialog({ header, children }: {
+export function DeckReadingDialog({ header, readingAction, children }: {
   header: ReactNode;
+  readingAction?: ReactNode;
   children: ReactNode;
 }) {
   const [size, setSize] = useState(100);
@@ -52,8 +53,9 @@ export function DeckReadingDialog({ header, children }: {
         height,
       }}
     >
-      <div className="min-w-0 shrink-0 pr-8">{header}</div>
-      <div className="mt-2 flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className="min-w-0 shrink-0">{header}</div>
+      <div className="mt-2 flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-1">
+        {readingAction}
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           Tamanho da leitura
           <select className="rounded-md border bg-background px-2 py-1 text-foreground"

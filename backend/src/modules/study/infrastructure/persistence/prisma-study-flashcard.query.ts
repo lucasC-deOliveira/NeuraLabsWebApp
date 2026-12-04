@@ -1,3 +1,4 @@
+import { PrismaConnectedConceptsQuery } from '../../../curriculum/infrastructure/persistence/prisma-connected-concepts.query';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import type {
@@ -54,7 +55,10 @@ function toStudyView(fc: FlashcardWithLearning): FlashcardStudyView {
 // Read-model adapter: looks up a single card's study status for a user.
 @Injectable()
 export class PrismaStudyFlashcardQuery implements StudyFlashcardQuery {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly connected?: PrismaConnectedConceptsQuery,
+  ) {}
 
   async findForStudy(userId: string, flashcardId: string): Promise<FlashcardStudyView | null> {
     const fc = await this.prisma.flashcard.findFirst({
@@ -64,6 +68,8 @@ export class PrismaStudyFlashcardQuery implements StudyFlashcardQuery {
         aprendizado: { where: { usuarioId: userId } },
       },
     });
-    return fc ? toStudyView(fc) : null;
+    if (!fc) return null;
+    const tags = await this.connected?.forFlashcards(userId, [fc.id]);
+    return { ...toStudyView(fc), ...(tags && { conceitosConectados: tags.get(fc.id) ?? [] }) };
   }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DialogDescription,
   DialogHeader,
@@ -13,6 +13,10 @@ import { openVaultStudyDialog } from "@/lib/vault-study-events";
 import { getToken } from "@/lib/api";
 import { graphHttp } from "@/modules/graph/infra/http";
 import type { StudyCard, CardReviewInput } from "@/modules/graph/application/ports/study.port";
+import { StudyCardOptions } from "./StudyCardOptions";
+import { StudyCardCorrection } from "./StudyCardCorrection";
+import type { StudyCorrectionText } from "../../../infra/study-card-correction";
+import { makeVaultStudyTags } from "../../../infra/vault/vault-study-tags";
 import { FlashcardFace } from "@/components/flashcard/FlashcardFace";
 import { useSpeech } from "@/components/speech/useSpeech";
 import { useAutoRead } from "@/components/speech/useAutoRead";
@@ -129,12 +133,18 @@ async function startQueue(
   return { phase: "question", titulo, totalNoDeck, srsDir: dir, sessionId, queue: dueCards };
 }
 
+function tagVaultQueue(cards: QueueCard[], nodes: Map<string, VaultNode>, graphId: string): QueueCard[] {
+  const tags = makeVaultStudyTags(nodes);
+  return cards.map((card) => ({ ...card, correctionTarget: { graphId }, conceitosConectados: tags(card.id) }));
+}
+
 async function loadNeighborhood(ids: string[], grafoId?: string, grafoNome?: string, customTitulo?: string): Promise<DeckOutcome> {
   if (!isDesktop() || !grafoId || !grafoNome) return { phase: "error" };
   const vault = await readVaultDir(grafoId, grafoNome);
   if (!vault) return { phase: "error" };
   const dueCards = dueCardsFrom(ids.map((id) => vault.nodeById.get(id)), vault.srsLog);
-  return startQueue(vault.dir, "neighborhood-" + nowMs(), customTitulo ?? "Vizinhança", ids.length, dueCards);
+  const queue = tagVaultQueue(dueCards, vault.nodeById, grafoId);
+  return startQueue(vault.dir, "neighborhood-" + nowMs(), customTitulo ?? "Vizinhança", ids.length, queue);
 }
 
 // Returns null when the baralho is not yet pulled into the vault (caller falls back to API).
@@ -146,7 +156,7 @@ async function loadDeckFromVault(baralhoId: string, grafoId: string, grafoNome: 
   const contained = baralho.relacoes.filter((r) => r.rel === "CONTEM");
   const dueCards = dueCardsFrom(contained.map((r) => vault.nodeById.get(r.alvo)), vault.srsLog);
   const titulo = baralho.titulo ?? baralho.nome ?? "Baralho";
-  return startQueue(vault.dir, baralhoId, titulo, contained.length, dueCards);
+  return startQueue(vault.dir, baralhoId, titulo, contained.length, tagVaultQueue(dueCards, vault.nodeById, grafoId));
 }
 
 async function loadDeckFromApi(baralhoId: string): Promise<DeckOutcome> {
@@ -169,8 +179,9 @@ async function loadConfiguredVaultDeck(baralhoId: string): Promise<DeckOutcome> 
   const deck = library.decks.find((candidate) => candidate.id === baralhoId);
   if (!deck) return getToken() ? loadDeckFromApi(baralhoId) : { phase: "error" };
   const queue = deck.cards.map((card): QueueCard => ({
-    id: card.id, pergunta: card.question, resposta: card.answer,
-    conceito: null, importancia: null, schedule: srs.schedule[card.id] ?? card.schedule,
+    id: card.id, correctionTarget: "vault", pergunta: card.question, resposta: card.answer,
+    conceito: card.concept ?? null, conceitosConectados: card.conceptTags,
+    importancia: null, schedule: srs.schedule[card.id] ?? card.schedule,
   })).filter((card) => isDue(card.schedule ?? undefined));
   const initialSchedules = Object.fromEntries(deck.cards.flatMap((card) => card.schedule ? [[card.id, card.schedule] as const] : []));
   return startQueue(store.folder, baralhoId, deck.title, deck.cards.length, queue, initialSchedules);
@@ -236,12 +247,18 @@ function DeckCardView({
   semPesos,
   onReveal,
   onGrade,
+  onCorrect,
+  onCardRemoved,
+  deckId,
 }: {
   card: QueueCard;
   phase: Phase;
   semPesos: boolean;
   onReveal: () => void;
   onGrade: (grade: ReviewGrade) => void;
+  onCorrect: (next: StudyCorrectionText) => void;
+  onCardRemoved: (deleted: boolean) => void;
+  deckId?: string;
 }) {
   const aidCard = { pergunta: card.pergunta, resposta: card.resposta, conceito: card.conceito };
   // Uma instância de fala para a sessão: card e auxílio (dica/mnemônico) se
@@ -253,8 +270,14 @@ function DeckCardView({
   return (
     <div className="space-y-4">
       {semPesos && <SemPesosHint />}
-      {card.schedule && <ScheduleBadge schedule={card.schedule} />}
-      <FlashcardFace cardId={card.id} pergunta={card.pergunta} resposta={card.resposta} conceito={card.conceito} showAnswer={phase === "answer"} speech={speech} />
+      <StudyCardOptions key={card.id} card={card} onEdited={onCorrect} onRemoved={onCardRemoved} deckId={deckId}>
+        {(menu) => <StudyCardCorrection card={card} onApplied={onCorrect}>
+          {(action) => <FlashcardFace action={<>{action}{menu}</>}
+            studyStatus={card.schedule && <div className="mb-2"><ScheduleBadge schedule={card.schedule} /></div>}
+            cardId={card.id} pergunta={card.pergunta} resposta={card.resposta} conceito={card.conceito}
+            conceptTags={card.conceitosConectados} showAnswer={phase === "answer"} speech={speech} />}
+        </StudyCardCorrection>}
+      </StudyCardOptions>
       {phase === "question" && (
         <>
           {/* Dica antes de revelar: uma pergunta que aproxima sem entregar a resposta. */}
@@ -321,7 +344,6 @@ function DeckHeader({
   queue,
   index,
   floating,
-  widgetAction,
 }: {
   titulo: string;
   phase: Phase;
@@ -329,7 +351,6 @@ function DeckHeader({
   queue: QueueCard[];
   index: number;
   floating: boolean;
-  widgetAction?: ReactNode;
 }) {
   // Cards únicos restantes (sem contar re-queued duplicates)
   const uniqueRemaining = queue.slice(index).filter((c, i, arr) => arr.findIndex((x) => x.id === c.id) === i).length;
@@ -343,18 +364,15 @@ function DeckHeader({
   const Description = floating ? "p" : DialogDescription;
   return (
     <DialogHeader className="shrink-0">
+      <div className={floating ? "flex min-h-6 items-center justify-end" : "-mt-2 flex min-h-7 items-center justify-end pr-8"}>
+        {showProgress && (
+          <span className="text-right text-xs font-normal text-muted-foreground">
+            {reviewed} revisados &middot; {uniqueRemaining} restantes
+          </span>
+        )}
+      </div>
       <Title className="w-full font-medium [overflow-wrap:anywhere]">Estudar: {titulo || "baralho"}</Title>
       <Description className="text-sm text-muted-foreground">{description}</Description>
-      {(widgetAction || showProgress) && (
-        <div className="flex items-center gap-2">
-          {widgetAction}
-          {showProgress && (
-            <span className="ml-auto text-right text-xs font-normal text-muted-foreground">
-              {reviewed} revisados · {uniqueRemaining} restantes
-            </span>
-          )}
-        </div>
-      )}
     </DialogHeader>
   );
 }
@@ -370,6 +388,9 @@ function DeckBody({
   onClose,
   onReveal,
   onGrade,
+  onCorrect,
+  onCardRemoved,
+  deckId,
 }: {
   phase: Phase;
   card: QueueCard | null;
@@ -381,6 +402,9 @@ function DeckBody({
   onClose: () => void;
   onReveal: () => void;
   onGrade: (grade: ReviewGrade) => void;
+  onCorrect: (next: StudyCorrectionText) => void;
+  onCardRemoved: (deleted: boolean) => void;
+  deckId?: string;
 }) {
   if (phase === "waiting" && waitingUntil) {
     return <WaitingView dueAt={waitingUntil} onClose={onClose} />;
@@ -400,7 +424,7 @@ function DeckBody({
     return <CompleteView queue={queue} totalNoDeck={totalNoDeck} reviewed={reviewed} onClose={onClose} />;
   }
   if (!card) return null;
-  return <DeckCardView key={card.id} card={card} phase={phase} semPesos={semPesos} onReveal={onReveal} onGrade={onGrade} />;
+  return <DeckCardView key={card.id} card={card} phase={phase} semPesos={semPesos} onReveal={onReveal} onGrade={onGrade} onCorrect={onCorrect} onCardRemoved={onCardRemoved} deckId={deckId} />;
 }
 
 export function StudyDeckModal(props: StudyDeckModalProps) {
@@ -512,6 +536,14 @@ export function StudyDeckModal(props: StudyDeckModalProps) {
     }
   };
 
+  const handleCardRemoved = (): void => {
+    if (!card) return;
+    const remaining = queue.filter((entry) => entry.id !== card.id);
+    setQueue(remaining);
+    setTotalNoDeck((previous) => Math.max(0, previous - 1));
+    advanceOrComplete(remaining, Math.min(index, remaining.length));
+  };
+
   const handleOpenChange = (o: boolean): void => {
     if (!o && sessionId && !finalizedRef.current) {
       finalizedRef.current = true;
@@ -522,8 +554,8 @@ export function StudyDeckModal(props: StudyDeckModalProps) {
 
   return (
     <DeckStudyWindow open={open} onOpenChange={handleOpenChange}
-      header={(floating, widgetAction) => <DeckHeader titulo={titulo} phase={phase} reviewed={reviewed} queue={queue}
-        index={index} floating={floating} widgetAction={widgetAction} />}>
+      header={(floating) => <DeckHeader titulo={titulo} phase={phase} reviewed={reviewed} queue={queue}
+        index={index} floating={floating} />}>
         <DeckBody
           phase={phase}
           card={card}
@@ -535,6 +567,9 @@ export function StudyDeckModal(props: StudyDeckModalProps) {
           onClose={() => handleOpenChange(false)}
           onReveal={() => setPhase("answer")}
           onGrade={handleGrade}
+          onCardRemoved={handleCardRemoved}
+          deckId={customFlashcardIds?.length ? undefined : baralhoId ?? undefined}
+          onCorrect={(next) => setQueue((previous) => previous.map((entry) => entry.id === card?.id ? { ...entry, ...next } : entry))}
         />
     </DeckStudyWindow>
   );

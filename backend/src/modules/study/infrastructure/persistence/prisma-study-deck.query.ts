@@ -1,3 +1,4 @@
+import { PrismaConnectedConceptsQuery } from '../../../curriculum/infrastructure/persistence/prisma-connected-concepts.query';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { NEW_CARD_SCHEDULE, type StudyCardView } from '../../domain/ports/study-card-query';
@@ -75,6 +76,7 @@ export class PrismaStudyDeckQuery implements StudyDeckQuery {
     private readonly prisma: PrismaService,
     // Pesos do grafo: leitor compartilhado (curriculum), o mesmo do roadmap.
     private readonly importancia: PrismaCardImportanceQuery,
+    private readonly connected?: PrismaConnectedConceptsQuery,
   ) {}
 
   async findDeckForStudy(userId: string, baralhoId: string): Promise<DeckStudyView | null> {
@@ -90,11 +92,22 @@ export class PrismaStudyDeckQuery implements StudyDeckQuery {
         },
       },
     });
-    if (!deck) return null;
+    return deck ? this.enrichDeck(userId, deck) : null;
+  }
+
+  private async enrichDeck(userId: string, deck: DeckRow): Promise<DeckStudyView> {
     // Só os vencidos interessam: são os únicos que a sessão vai ordenar.
     const now = new Date();
     const vencidos = deck.flashcards.filter((c) => isDue(c, now)).map((c) => c.id);
-    const pesos = await this.importancia.forFlashcards(userId, vencidos);
-    return toDeckView(deck, pesos);
+    const [pesos, tags] = await Promise.all([
+      this.importancia.forFlashcards(userId, vencidos),
+      this.connected?.forFlashcards(userId, vencidos),
+    ]);
+    const view = toDeckView(deck, pesos);
+    if (!tags) return view;
+    return {
+      ...view,
+      cards: view.cards.map((card) => ({ ...card, conceitosConectados: tags.get(card.id) ?? [] })),
+    };
   }
 }

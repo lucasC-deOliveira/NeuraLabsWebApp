@@ -9,8 +9,9 @@ import type { TranscriptionEvidence } from "./TranscriptionEvidenceHighlight";
 type GraphLoad = { page: number; result: BookGraphSnapshot | "failed" };
 
 /** Shows the book graph projection whose source is the shared reader page. */
-export function SyncedBookGraph({ book, page, onEvidence }: {
+export function SyncedBookGraph({ book, page, onEvidence, expanded = false }: {
   book: string; page: number; onEvidence: (evidence: TranscriptionEvidence | null) => void;
+  expanded?: boolean;
 }): ReactElement {
   const [loaded, setLoaded] = useState<GraphLoad>();
   useEffect(() => {
@@ -32,7 +33,7 @@ export function SyncedBookGraph({ book, page, onEvidence }: {
   if (result.status === "missing") return <p>Este livro ainda não tem um grafo de análise.</p>;
   if (result.status === "unanalyzed") return <p>A página {page} ainda não foi analisada.</p>;
   if (!result.nodes.length) return <p>A análise da página {page} não tem nós vinculados a ela.</p>;
-  return <PageGraphCanvas key={page} page={page} snapshot={result} onEvidence={onEvidence} />;
+  return <PageGraphCanvas key={page} page={page} snapshot={result} onEvidence={onEvidence} expanded={expanded} />;
 }
 
 function graphBounds(nodes: SimNode[]): { left: number; right: number; top: number; bottom: number } {
@@ -44,9 +45,10 @@ function graphBounds(nodes: SimNode[]): { left: number; right: number; top: numb
   }), { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity });
 }
 
-function PageGraphCanvas({ page, snapshot, onEvidence }: {
+function PageGraphCanvas({ page, snapshot, onEvidence, expanded }: {
   page: number; snapshot: Extract<BookGraphSnapshot, { status: "ready" }>;
   onEvidence: (evidence: TranscriptionEvidence | null) => void;
+  expanded: boolean;
 }): ReactElement {
   const viewport = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -82,7 +84,7 @@ function PageGraphCanvas({ page, snapshot, onEvidence }: {
   };
   return (
     <div className="space-y-2">
-      <div ref={viewport} className="relative h-[24rem] overflow-hidden rounded-md border">
+      <div ref={viewport} className={`relative overflow-hidden rounded-md border ${expanded ? "h-[60dvh]" : "h-[24rem]"}`}>
         <GraphRenderer nodes={snapshot.nodes} edges={snapshot.edges} isDark={resolvedTheme === "dark"} svgRef={canvas}
           tool="select" zoom={zoom} pan={pan} selectedNodeIds={new Set(picked ? [picked.id] : [])} marquee={null}
           onNodeClick={chooseNode} onNodeDragStart={() => undefined} onPanStart={() => undefined}

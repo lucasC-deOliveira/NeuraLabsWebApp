@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactElement } from "react";
-import { ArrowLeftIcon, BookOpenIcon, ChevronLeftIcon, ChevronRightIcon, ClipboardIcon } from "lucide-react";
+import { ArrowLeftIcon, BookOpenIcon, ClipboardIcon, FileTextIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "@/components/link";
@@ -17,6 +17,7 @@ import { ReaderOcrPanel } from "./ReaderOcrPanel";
 import { useReaderOcr } from "./use-reader-ocr";
 import { AddLibraryBook } from "./AddLibraryBook";
 import { BookTranscriptions } from "./BookTranscriptions";
+import { BookReaderToolbar, type BookReaderMode } from "./BookReaderToolbar";
 import { BookReviewPanes } from "./BookReviewPanes";
 import { ReaderPageAssistant } from "./ReaderPageAssistant";
 import { readAssistantPage } from "../infra/read-assistant-page";
@@ -24,7 +25,6 @@ import { readAssistantPage } from "../infra/read-assistant-page";
 export default function BibliographyReaderPage(): ReactElement {
   return (
     <main className="mx-auto w-full max-w-[100rem] space-y-5 px-4 py-6 sm:px-6">
-      <h1 className="flex items-center gap-2 text-2xl font-semibold"><BookOpenIcon className="size-6" /> Biblioteca</h1>
       {isDesktop() ? <LocalBibliography /> : <p>O leitor de arquivos do vault está disponível no app desktop.</p>}
     </main>
   );
@@ -54,7 +54,10 @@ function LocalBibliography(): ReactElement {
   };
   return (
     <>
-      {!selected && <AddLibraryBook onAdded={addToShelf} />}
+      {!selected && <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="flex items-center gap-2 text-2xl font-semibold"><BookOpenIcon className="size-6" /> Biblioteca</h1>
+        <AddLibraryBook onAdded={addToShelf} />
+      </div>}
       {failed && <p role="alert">Não foi possível abrir a bibliografia do vault.</p>}
       <MissingBibliographyBook source={sourceBook} files={files} />
       {!files && !failed && <p role="status">Carregando bibliografia…</p>}
@@ -66,10 +69,19 @@ function LocalBibliography(): ReactElement {
       )}
       {selected && (
         <section className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <Button variant="ghost" onClick={() => setSelected(null)}><ArrowLeftIcon /> Voltar à biblioteca</Button>
-            <h2 className="min-w-0 break-words font-semibold">{selected.name}</h2>
-          </div>
+          <header className="min-w-0 rounded-xl border bg-card px-4 py-3 sm:px-5">
+            <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={() => setSelected(null)}>
+              <ArrowLeftIcon /> Biblioteca
+            </Button>
+            <div className="mt-2 flex min-w-0 items-start gap-3">
+              <div aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                <FileTextIcon className="size-5" />
+              </div>
+              <h1 className="min-w-0 self-center text-lg font-semibold leading-tight [overflow-wrap:anywhere] sm:text-2xl">
+                {selected.name.replace(/\.pdf$/iu, "").replace(/_/gu, " ")}
+              </h1>
+            </div>
+          </header>
           <OpenDocument key={selected.path} file={selected} />
         </section>
       )}
@@ -89,14 +101,17 @@ function OpenDocument({ file }: { file: LibraryFile }): ReactElement {
   if (error) return <p role="alert">Não foi possível ler este PDF. Confira se o arquivo pode ser aberto e se está desbloqueado.</p>;
   if (!book) return <p role="status">Abrindo PDF…</p>;
   return <DocumentReader key={citation.has("transcription") ? key : file.path} book={book} name={file.name}
-    relative={file.path} initialPage={Number(citation.get("page"))} />;
+    relative={file.path} initialPage={Number(citation.get("page"))} linkedTranscription={citation.has("transcription")} />;
 }
 
-function DocumentReader({ book, name, relative, initialPage }: { book: LocalPdf; name: string; relative: string; initialPage: number }): ReactElement {
+function DocumentReader({ book, name, relative, initialPage, linkedTranscription }: {
+  book: LocalPdf; name: string; relative: string; initialPage: number; linkedTranscription: boolean;
+}): ReactElement {
   const [page, setPage] = useState(() => Number.isInteger(initialPage) && initialPage >= 1 && initialPage <= book.pageCount ? initialPage : 1);
   const [scale, setScale] = useState(1);
   const [selection, setSelection] = useState("");
-  const [sideBySide, setSideBySide] = useState(false);
+  const [mode, setMode] = useState<BookReaderMode>(linkedTranscription ? "transcriptions" : "pdf");
+  const [showTools, setShowTools] = useState(false);
   const ocr = useReaderOcr(book, relative);
   const source = useMemo(() => {
     const pages = new Map(ocr.cache?.pages.map((entry) => [entry.page, entry.text]));
@@ -114,49 +129,35 @@ function DocumentReader({ book, name, relative, initialPage }: { book: LocalPdf;
     setPage(next);
     setSelection("");
   };
-  const pdf = <PdfPageView key={`${page}:${scale}`} book={book} page={page} scale={scale} fitWidth={sideBySide} onSelection={setSelection} />;
+  const pdf = <PdfPageView key={`${page}:${scale}`} book={book} page={page} scale={scale} fitWidth onSelection={setSelection} />;
   return (
-    <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2" aria-label="Navegação do livro">
-          <Button variant="outline" size="icon-sm" aria-label="Página anterior" disabled={page <= 1} onClick={() => goTo(page - 1)}><ChevronLeftIcon /></Button>
-          <form key={page} className="flex items-center gap-2" onSubmit={(event) => {
-            event.preventDefault();
-            goTo(Number(new FormData(event.currentTarget).get("page")));
-          }}>
-            <Input type="number" name="page" aria-label="Página do PDF" defaultValue={page} min={1} max={book.pageCount} className="w-20" />
-            <Button variant="outline" type="submit" size="sm">Ir</Button>
-            <span className="text-sm text-muted-foreground">de {book.pageCount}</span>
-          </form>
-          <Button variant="outline" size="icon-sm" aria-label="Próxima página" disabled={page >= book.pageCount} onClick={() => goTo(page + 1)}><ChevronRightIcon /></Button>
-          <select aria-label="Zoom do PDF" className="rounded-md border bg-background p-1.5 text-sm" value={scale} onChange={(event) => {
-            setScale(Number(event.target.value));
-            setSelection("");
-          }}>
-            {[0.7, 1, 1.25, 1.5, 2].map((level) => <option key={level} value={level}>{Math.round(level * 100)}%</option>)}
-          </select>
-          <Button variant="outline" disabled={!selection} onClick={() => copyPassage(name, { page, excerpt: selection })}><ClipboardIcon /> Copiar citação</Button>
-          <ReaderPageAssistant book={relative} page={page} pageCount={book.pageCount} selection={selection}
-            readPage={() => readAssistantPage(relative, page, () => source.readPageText(page))} />
-          <Button variant={sideBySide ? "default" : "outline"} aria-pressed={sideBySide} onClick={() => {
-            setSideBySide(!sideBySide);
-            setSelection("");
-          }}>Leitura lado a lado</Button>
-        </div>
-      {sideBySide ? <BookReviewPanes book={relative} page={page} pdf={pdf} /> : (
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-          <section className="min-w-0 space-y-3">
-            <ReaderOcrPanel
-              key={page} book={book} page={page} relative={relative}
-              result={ocr.cache?.pages.find((entry) => entry.page === page)}
-              available={Boolean(ocr.cache)} pendingPage={ocr.pendingPage} failed={ocr.failed}
-              runningBook={ocr.runningBook}
-              onRecognizeBook={ocr.recognizeBook} onStop={ocr.stop}
-              onRecognize={ocr.recognize} onCopy={(excerpt) => copyPassage(name, { page, excerpt })}
-            />
-            <BookTranscriptions book={relative} />
-            {pdf}
-          </section>
-          <DocumentSearch book={source} name={name} onPage={goTo} />
+    <div className="min-w-0 space-y-4">
+      <BookReaderToolbar mode={mode} page={page} pageCount={book.pageCount} scale={scale}
+        onMode={(next) => { setMode(next); setSelection(""); }}
+        onPage={goTo} onScale={(next) => { setScale(next); setSelection(""); }}
+        hasSelection={Boolean(selection)} onCopy={() => copyPassage(name, { page, excerpt: selection })}
+        showTools={showTools} onTools={() => setShowTools(!showTools)}
+        assistant={<ReaderPageAssistant book={relative} page={page} pageCount={book.pageCount} selection={selection}
+          readPage={() => readAssistantPage(relative, page, () => source.readPageText(page))} />} />
+      {mode === "transcriptions" && <BookTranscriptions book={relative} />}
+      {mode !== "transcriptions" && (
+        <div className={showTools && mode === "pdf" ? "grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]" : "grid min-w-0 gap-4"}>
+          {showTools && (
+            <aside className={mode === "pdf" ? "order-first grid min-w-0 gap-3 sm:grid-cols-2 xl:order-last xl:grid-cols-1" : "grid min-w-0 gap-3 sm:grid-cols-2"}
+              aria-label="Ferramentas do PDF">
+              <DocumentSearch book={source} name={name} onPage={goTo} />
+              <ReaderOcrPanel key={page} book={book} page={page} relative={relative}
+                result={ocr.cache?.pages.find((entry) => entry.page === page)}
+                available={Boolean(ocr.cache)} pendingPage={ocr.pendingPage} failed={ocr.failed}
+                runningBook={ocr.runningBook} onRecognizeBook={ocr.recognizeBook} onStop={ocr.stop}
+                onRecognize={ocr.recognize} onCopy={(excerpt) => copyPassage(name, { page, excerpt })} />
+            </aside>
+          )}
+          {mode === "compare" ? <BookReviewPanes book={relative} page={page} pdf={pdf} /> : (
+            <section aria-label="PDF original" className="min-w-0 overflow-hidden rounded-xl border bg-muted/35 p-2 sm:p-4">
+              <div className="mx-auto max-w-[54rem]">{pdf}</div>
+            </section>
+          )}
         </div>
       )}
     </div>

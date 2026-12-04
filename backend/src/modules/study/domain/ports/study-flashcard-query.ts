@@ -1,6 +1,8 @@
+import type { StudyConceptTag } from './study-card-query';
 // Read model for a single flashcard's study status. Fields mirror the API
 // response shown to the user (Portuguese) — a query projection, not an aggregate.
 export interface FlashcardStudyView {
+  conceitosConectados?: StudyConceptTag[];
   id: string;
   pergunta: string;
   resposta: string;

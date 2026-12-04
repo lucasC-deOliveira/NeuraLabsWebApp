@@ -330,6 +330,7 @@ export class HttpGraphAdapter
     pergunta: string;
     resposta: string;
     operations: ImproveFlashcardOperation[];
+    correctionNote?: string;
   }): Promise<{ pergunta: string; resposta: string }> {
     return improveFlashcard(input);
   }

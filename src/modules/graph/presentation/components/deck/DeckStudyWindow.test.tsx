@@ -18,7 +18,7 @@ function StudyWindowExample() {
   const [revealed, setRevealed] = useState(false);
   return (
     <DeckStudyWindow open onOpenChange={() => undefined}
-      header={(floating, action) => floating ? <h2>Deck study</h2> : <><DialogTitle>Deck study</DialogTitle>{action}</>}>
+      header={(floating) => floating ? <h2>Deck study</h2> : <DialogTitle>Deck study</DialogTitle>}>
       {revealed ? <p>Current answer</p> : <button onClick={() => setRevealed(true)}>Reveal answer</button>}
     </DeckStudyWindow>
   );

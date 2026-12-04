@@ -85,6 +85,7 @@ function toStudyCard(api: ApiDeckCard): StudyCard {
     pergunta: api.pergunta,
     resposta: api.resposta,
     conceito: api.conceito,
+    ...(api.conceitosConectados && { conceitosConectados: api.conceitosConectados }),
     schedule: toCardSchedule(api),
     importancia: api.importancia,
   };

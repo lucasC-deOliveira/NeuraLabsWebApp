@@ -378,7 +378,8 @@ export class AiController {
   @Post('flashcards/improve')
   improveFlashcard(
     @CurrentUser() userId: string,
-    @Body() body: { pergunta: string; resposta: string; operations: unknown },
+    @Body()
+    body: { pergunta: string; resposta: string; operations: unknown; correctionNote?: unknown },
   ) {
     return this.improveFlashcardUseCase.execute(userId, body);
   }

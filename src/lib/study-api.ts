@@ -1,5 +1,6 @@
 // Fluxo de estudo (sessão + revisão SRS) → API NestJS.
 import { apiFetch } from "./api";
+import type { ConceptTag } from "./content-api";
 import type { FlashcardData } from "@/types";
 
 export function startStudySession(): Promise<{ sessionId: string; cards: FlashcardData[] }> {
@@ -19,7 +20,7 @@ export interface ApiCardSchedule {
 }
 
 // O card do baralho traz, além do agendamento, o peso do conceito no grafo.
-export type ApiDeckCard = FlashcardData & ApiCardSchedule & { importancia: number | null };
+export type ApiDeckCard = FlashcardData & ApiCardSchedule & { importancia: number | null; conceitosConectados?: ConceptTag[] };
 
 export function submitCardReview(data: {
   flashcardId: string;
@@ -57,7 +58,7 @@ export function getFlashcardForStudy(flashcardId: string): Promise<{
 export function startSingleCardStudy(flashcardId: string): Promise<
   ({
     sessionId: string | null;
-    card: { id: string; pergunta: string; resposta: string; conceito: string | null };
+    card: { id: string; pergunta: string; resposta: string; conceito: string | null; conceitosConectados?: ConceptTag[] };
     due: boolean;
   } & ApiCardSchedule) | null
 > {
