@@ -172,7 +172,7 @@ export default function GraphPage({ embedded }: { embedded?: EmbeddedBookGraph }
     () => splitGraphEntities(controller.state.layout),
     [controller.state.layout],
   );
-  const [rightPanelCollapsed, setRightPanelCollapsed] = useState(false);
+  const [rightPanelCollapsed, setRightPanelCollapsed] = useState(Boolean(embedded));
   const [isDeletingNode, setIsDeletingNode] = useState(false);
   const [deleteDeckConfirm, setDeleteDeckConfirm] = useState<{ node: any } | null>(null);
   const [generateDeckConfirm, setGenerateDeckConfirm] = useState<{ node: any; flashcardIds: string[] } | null>(null);
@@ -1057,10 +1057,11 @@ export default function GraphPage({ embedded }: { embedded?: EmbeddedBookGraph }
   // RENDER
   // ======================
   return (
-    <div className={`flex flex-col overflow-hidden ${embedded ? "h-full" : "h-screen"}`}>
+    <div className={`flex flex-col overflow-hidden ${embedded ? "h-full min-w-0" : "h-screen"}`}>
 
       {/* HEADER */}
-      <header className="h-10 flex items-center px-2 border-b border-primary/60">
+      <header className={`h-10 flex shrink-0 items-center px-2 border-b border-primary/60 ${embedded
+        ? "overflow-x-auto [scrollbar-width:thin] [&>button]:shrink-0" : ""}`}>
         {!embedded && <Button variant="ghost" className="text-primary" onClick={() => router.push("/graph")}>
           <ArrowLeftIcon />
         </Button>}
@@ -1080,7 +1081,7 @@ export default function GraphPage({ embedded }: { embedded?: EmbeddedBookGraph }
           <span className="font-semibold text-primary truncate">{controller.state.grafoNome}</span>
         </div>
 
-        <div className="mr-1 hidden md:block"><TokenUsageMeter /></div>
+        {!embedded && <div className="mr-1 hidden md:block"><TokenUsageMeter /></div>}
 
         <Button variant="ghost" className="text-primary gap-1.5" onClick={() => router.push(`/vr/${graphId}`)} title="Visualizar em AR/VR">
           <GlobeIcon className="size-4" />
@@ -1222,10 +1223,11 @@ export default function GraphPage({ embedded }: { embedded?: EmbeddedBookGraph }
       }} />}
 
       {/* BODY */}
-      <div className="flex flex-1 overflow-hidden">
+      <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
 
         {/* GRAPH */}
-        <div className="flex-1 relative">
+        <div className={`relative min-w-0 flex-1 ${embedded
+          ? "[&>.graph-toolbar]:max-w-[calc(100%-1.5rem)] [&>.graph-toolbar]:overflow-x-auto" : ""}`}>
           {legendVisible && <GraphLegend isDark={isDark} highContrast={highContrast} />}
           <GraphSideToolbar
             isDark={isDark}
@@ -1365,6 +1367,8 @@ export default function GraphPage({ embedded }: { embedded?: EmbeddedBookGraph }
 
         {/* RIGHT PANEL */}
         {controller.state.selectedNode && (
+        <div className={embedded
+          ? "absolute inset-y-0 right-0 z-20 flex max-w-[85%] shadow-lg [&>.app-infopanel]:max-w-full" : "contents"}>
         <PropertiesPanel
           deckCollapsed={collapsedDecks.has(controller.state.selectedNode.id)}
           onToggleDeck={controller.state.selectedNode.group === "BARALHO" && selectedNodeId && decksWithCards.has(selectedNodeId)
@@ -1430,6 +1434,7 @@ export default function GraphPage({ embedded }: { embedded?: EmbeddedBookGraph }
             setRightPanelCollapsed((v) => !v)
           }
         />
+        </div>
         )}
       </div>
       {/* MENU DE CONTEXTO DO NÓ (clique direito) */}

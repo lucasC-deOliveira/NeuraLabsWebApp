@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
 import { BookOpenIcon, ArrowUpRightIcon } from "lucide-react";
+import { Pagination } from "@/components/pagination";
+import { paginate } from "@/lib/paginate";
 import { desktop } from "@/lib/vault-bridge";
 import { drawPdfCover, openLocalPdf } from "@/lib/pdf-reader";
 
 export interface LibraryFile { path: string; name: string }
 type CoverQueue = RefObject<Promise<void>>;
+const BOOKS_PER_PAGE = 12;
 
 function enqueueCover(queue: CoverQueue, task: () => Promise<void>): void {
   queue.current = queue.current.then(task).catch(() => undefined);
@@ -70,9 +73,18 @@ function BookCoverCard({ file, queue, onOpen }: { file: LibraryFile; queue: Cove
 /** Displays local books, for example <LibraryShelf files={files} onOpen={open} />. */
 export function LibraryShelf({ files, onOpen }: { files: LibraryFile[]; onOpen: (file: LibraryFile) => void }): ReactElement {
   const queue = useRef(Promise.resolve());
+  const [page, setPage] = useState(1);
+  const visible = paginate(files, page, BOOKS_PER_PAGE);
   return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,10rem),1fr))] gap-4 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] sm:gap-5">
-      {files.map((file) => <li key={file.path}><BookCoverCard file={file} queue={queue} onOpen={onOpen} /></li>)}
-    </ul>
+    <>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,10rem),1fr))] gap-4 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] sm:gap-5">
+        {visible.items.map((file) => <li key={file.path}><BookCoverCard file={file} queue={queue} onOpen={onOpen} /></li>)}
+      </ul>
+      {visible.totalPages > 1 && (
+        <nav className="mt-5 border-t pt-2" aria-label="Paginação da biblioteca">
+          <Pagination page={visible.page} totalPages={visible.totalPages} onPage={setPage} />
+        </nav>
+      )}
+    </>
   );
 }
