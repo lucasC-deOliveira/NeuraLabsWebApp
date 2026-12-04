@@ -69,6 +69,12 @@ services:
     ports:
       - "127.0.0.1:5003:5051"
 
+  flashcard-translator:
+    profiles: ["translation"]
+    build: ./flashcard-translator
+    ports:
+      - "127.0.0.1:5004:8080"
+
   backend:
     # Contexto na raiz (não ./backend): o build precisa de contracts/, que é irmã
     # de backend/. Ver o cabeçalho do backend/Dockerfile.
