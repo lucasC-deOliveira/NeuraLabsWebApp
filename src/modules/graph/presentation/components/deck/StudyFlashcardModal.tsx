@@ -14,12 +14,16 @@ import { openVaultStudyDialog } from "@/lib/vault-study-events";
 import { getToken } from "@/lib/api";
 import { graphHttp } from "@/modules/graph/infra/http";
 import type { StudyCard } from "@/modules/graph/application/ports/study.port";
+import { StudyCardOptions } from "./StudyCardOptions";
+import { StudyCardCorrection } from "./StudyCardCorrection";
+import type { StudyCorrectionText } from "../../../infra/study-card-correction";
+import { makeVaultStudyTags } from "../../../infra/vault/vault-study-tags";
 import { FlashcardFace } from "@/components/flashcard/FlashcardFace";
 import { GradeGrid } from "./GradeGrid";
 import { isDesktop, desktop } from "@/lib/vault-bridge";
 import { configuredStudyVault } from "@/modules/study/infra/electron-vault-study";
 import { catalogVaultCards } from "@/modules/study/infra/vault-card-catalog";
-import { findVaultNode, graphVaultDir } from "@/lib/vault-sync";
+import { readAllVaultNodes, graphVaultDir } from "@/lib/vault-sync";
 import { existingVaultGraphDirectory } from "@/lib/vault-graph-manifest";
 import {
   readSrsLog,
@@ -71,16 +75,19 @@ async function loadCardFromVault(flashcardId: string, grafoId: string, grafoNome
   // A agenda vive na raiz do vault (é do card, não da vista); a pasta do grafo só
   // entra para o log antigo dela ser absorvido.
   const graphDir = await existingVaultGraphDirectory(grafoId) ?? graphVaultDir(vaultDir, grafoId, grafoNome);
-  const [vn, srsLog] = await Promise.all([
-    findVaultNode(grafoId, grafoNome, flashcardId, "FLASHCARD"),
+  const [nodes, srsLog] = await Promise.all([
+    readAllVaultNodes(grafoId, grafoNome),
     readSrsLog(vaultDir, graphDir),
   ]);
-  if (!vn) return { phase: "error" };
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const vn = nodeById.get(flashcardId);
+  if (vn?.tipo !== "FLASHCARD") return { phase: "error" };
   const schedule = srsLog.schedule[flashcardId];
   const card: StudyCard = {
-    id: vn.id,
+    id: vn.id, correctionTarget: { graphId: grafoId },
     pergunta: vn.pergunta ?? "",
     resposta: vn.resposta ?? "",
+    conceitosConectados: makeVaultStudyTags(nodeById)(vn.id),
     conceito: null,
     schedule: schedule ?? null,
     // Card único não tem fila para ordenar: o peso não faz diferença aqui.
@@ -106,8 +113,8 @@ async function loadConfiguredVaultCard(flashcardId: string): Promise<CardOutcome
   if (!entry) return getToken() ? loadCardFromApi(flashcardId) : { phase: "error" };
   const schedule = srs.schedule[entry.id] ?? entry.schedule;
   const card: StudyCard = {
-    id: entry.id, pergunta: entry.question, resposta: entry.answer,
-    conceito: null, importancia: null, schedule,
+    id: entry.id, correctionTarget: "vault", pergunta: entry.question, resposta: entry.answer,
+    conceito: entry.concept ?? null, conceitosConectados: entry.conceptTags, importancia: null, schedule,
   };
   if (schedule && !isDue(schedule)) {
     return { phase: "notdue", card, srsDir: store.folder, proximaRevisao: schedule.proximaRevisao };
@@ -128,22 +135,32 @@ function CardView({
   phase,
   onReveal,
   onGrade,
+  onCorrect,
+  onCardRemoved,
 }: {
   card: StudyCard;
   phase: Phase;
   onReveal: () => void;
   onGrade: (grade: ReviewGrade) => void;
+  onCorrect: (next: StudyCorrectionText) => void;
+  onCardRemoved: (deleted: boolean) => void;
 }) {
   return (
     <div className="space-y-4">
-      <FlashcardFace cardId={card.id} pergunta={card.pergunta} resposta={card.resposta} conceito={card.conceito} showAnswer={phase === "answer"} />
+      <StudyCardOptions key={card.id} card={card} onEdited={onCorrect} onRemoved={onCardRemoved}>
+        {(menu) => <StudyCardCorrection card={card} onApplied={onCorrect}>
+          {(action) => <FlashcardFace action={<>{action}{menu}</>} cardId={card.id} pergunta={card.pergunta} resposta={card.resposta} conceito={card.conceito} conceptTags={card.conceitosConectados} showAnswer={phase === "answer"} />}
+        </StudyCardCorrection>}
+      </StudyCardOptions>
       {phase === "question" && (
         <Button size="lg" className="w-full gap-2" onClick={onReveal}>
           <EyeIcon className="size-4" />
           Ver resposta
         </Button>
       )}
-      {phase === "answer" && <GradeGrid onGrade={onGrade} schedule={card.schedule} />}
+      {phase === "answer" && <>
+        <GradeGrid onGrade={onGrade} schedule={card.schedule} />
+      </>}
     </div>
   );
 }
@@ -155,6 +172,8 @@ function StudyBody({
   onClose,
   onReveal,
   onGrade,
+  onCorrect,
+  onCardRemoved,
 }: {
   phase: Phase;
   card: StudyCard | null;
@@ -162,6 +181,8 @@ function StudyBody({
   onClose: () => void;
   onReveal: () => void;
   onGrade: (grade: ReviewGrade) => void;
+  onCorrect: (next: StudyCorrectionText) => void;
+  onCardRemoved: (deleted: boolean) => void;
 }) {
   if (phase === "loading" || phase === "saving") {
     return (
@@ -197,7 +218,7 @@ function StudyBody({
     );
   }
   if (!card) return null;
-  return <CardView card={card} phase={phase} onReveal={onReveal} onGrade={onGrade} />;
+  return <CardView card={card} phase={phase} onReveal={onReveal} onGrade={onGrade} onCorrect={onCorrect} onCardRemoved={onCardRemoved} />;
 }
 
 export function StudyFlashcardModal({ open, onOpenChange, flashcardId, grafoId, grafoNome }: StudyFlashcardModalProps) {
@@ -299,6 +320,8 @@ export function StudyFlashcardModal({ open, onOpenChange, flashcardId, grafoId, 
             onClose={() => handleOpenChange(false)}
             onReveal={() => setPhase("answer")}
             onGrade={handleGrade}
+            onCardRemoved={() => handleOpenChange(false)}
+            onCorrect={(next) => setCard((previous) => previous && previous.id === card?.id ? { ...previous, ...next } : previous)}
           />
         </div>
       </DialogContent>

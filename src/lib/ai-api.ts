@@ -284,6 +284,7 @@ export function improveFlashcard(input: {
   pergunta: string;
   resposta: string;
   operations: ImproveFlashcardOperation[];
+  correctionNote?: string;
 }): Promise<{ pergunta: string; resposta: string }> {
   return apiFetch(`/ai/graph/flashcards/improve`, { method: "POST", body: JSON.stringify(input) });
 }

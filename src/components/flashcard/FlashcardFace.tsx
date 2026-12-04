@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+import { ConceptTags, type ConceptTagItem } from "@/components/concept-tags";
 import { useSpeech, type SpeechControls } from "@/components/speech/useSpeech";
 import { SpeakButton } from "@/components/speech/SpeakButton";
 import { SpokenText } from "@/components/speech/SpokenText";
@@ -20,24 +22,41 @@ export function FlashcardFace({
   showAnswer,
   speech: sharedSpeech,
   cardId,
+  action,
+  studyStatus,
+  conceptTags,
 }: {
   pergunta: string;
   resposta: string;
   conceito?: string | null;
   showAnswer: boolean;
   cardId?: string;
+  action?: ReactNode;
+  studyStatus?: ReactNode;
+  conceptTags?: ConceptTagItem[];
   // Controle de fala compartilhado pela tela (ex.: sessão de estudo, para coordenar
   // com o auxílio de IA). Sem prop, o card usa a própria instância.
   speech?: SpeechControls;
 }) {
   const ownSpeech = useSpeech();
   const speech = sharedSpeech ?? ownSpeech;
+  const tags = conceptTags?.length ? <div className="mb-2" aria-label="Tags do cartão"><ConceptTags tags={conceptTags} /></div> : null;
+  const concept = tags ? undefined : conceito;
   if (!isDesktop() || !cardId || !/^[a-zA-Z0-9_-]{1,120}$/.test(cardId)) {
-    return <FlashcardText pergunta={pergunta} resposta={resposta} conceito={conceito} showAnswer={showAnswer} speech={speech} />;
+    return <>
+      {action && <div className="mb-2 flex justify-end">{action}</div>}
+      {studyStatus}
+      {tags}
+      <FlashcardText pergunta={pergunta} resposta={resposta} conceito={concept} showAnswer={showAnswer} speech={speech} />
+    </>;
   }
   return (
-    <FlashcardLanguage key={JSON.stringify([cardId, pergunta, resposta])} id={cardId} question={pergunta} answer={resposta} onSwitch={speech.stop}>
-      {({ question, answer }) => <FlashcardText pergunta={question} resposta={answer} conceito={conceito} showAnswer={showAnswer} speech={speech} />}
+    <FlashcardLanguage key={JSON.stringify([cardId, pergunta, resposta])} id={cardId} question={pergunta} answer={resposta} onSwitch={speech.stop} action={action}>
+      {({ question, answer }) => <>
+        {studyStatus}
+        {tags}
+        <FlashcardText pergunta={question} resposta={answer} conceito={concept} showAnswer={showAnswer} speech={speech} />
+      </>}
     </FlashcardLanguage>
   );
 }

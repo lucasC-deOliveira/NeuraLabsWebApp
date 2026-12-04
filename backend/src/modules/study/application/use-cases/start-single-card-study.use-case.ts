@@ -6,7 +6,7 @@ import type { StudySessionRepository } from '../../domain/ports/study-session-re
 
 export interface StartSingleCardResult {
   sessionId: string | null;
-  card: { id: string; pergunta: string; resposta: string; conceito: string | null };
+  card: Pick<FlashcardStudyView, 'id' | 'pergunta' | 'resposta' | 'conceito' | 'conceitosConectados'>;
   due: boolean;
   proximaRevisao: string | null;
   ultimaRevisao: string | null;
@@ -46,6 +46,7 @@ function toCardAndSchedule(view: FlashcardStudyView): Omit<StartSingleCardResult
       pergunta: view.pergunta,
       resposta: view.resposta,
       conceito: view.conceito,
+      ...(view.conceitosConectados && { conceitosConectados: view.conceitosConectados }),
     },
     due: view.due,
     proximaRevisao: view.proximaRevisao,

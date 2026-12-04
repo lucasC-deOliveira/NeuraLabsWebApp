@@ -25,7 +25,7 @@ export interface ConceptTagSelection {
 
 interface ConceptTagsProps {
   tags: ConceptTagItem[];
-  onSelect: (selection: ConceptTagSelection) => void;
+  onSelect?: (selection: ConceptTagSelection) => void;
 }
 
 const ASSUNTO_CHIP = "text-[10px] h-5 px-1.5 font-normal text-muted-foreground";
@@ -84,7 +84,7 @@ export function ConceptTags({ tags, onSelect }: ConceptTagsProps) {
           nome={a.nome}
           variant="outline"
           className={ASSUNTO_CHIP}
-          onClick={a.id ? () => onSelect({ assuntoId: a.id }) : undefined}
+          onClick={onSelect && a.id ? () => onSelect({ assuntoId: a.id }) : undefined}
         />
       ))}
       {topicos.map((t) => (
@@ -93,7 +93,7 @@ export function ConceptTags({ tags, onSelect }: ConceptTagsProps) {
           nome={t.nome}
           variant="outline"
           className={TOPICO_CHIP}
-          onClick={t.id && t.assuntoId ? () => onSelect({ assuntoId: t.assuntoId, topicoId: t.id }) : undefined}
+          onClick={onSelect && t.id && t.assuntoId ? () => onSelect({ assuntoId: t.assuntoId, topicoId: t.id }) : undefined}
         />
       ))}
       {conceitos.map((c) => (
@@ -102,7 +102,7 @@ export function ConceptTags({ tags, onSelect }: ConceptTagsProps) {
           nome={c.nome}
           variant="secondary"
           className={CONCEITO_CHIP}
-          onClick={() => onSelect({ conceito: c.nome })}
+          onClick={onSelect ? () => onSelect({ conceito: c.nome }) : undefined}
         />
       ))}
     </div>

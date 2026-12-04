@@ -21,6 +21,16 @@ describe('normalizeOperations', () => {
 });
 
 describe('improveFlashcardMessages', () => {
+  it('focuses the content correction on the error reported by the student', () => {
+    const messages = improveFlashcardMessages(
+      { pergunta: 'Q', resposta: 'A' },
+      ['content'],
+      'The exponent has the wrong sign.',
+    );
+    expect(messages[1].content).toContain('"The exponent has the wrong sign."');
+    expect(messages[1].content).toContain('LaTeX');
+  });
+
   it('includes only the selected operations and the flashcard content', () => {
     const msgs = improveFlashcardMessages({ pergunta: 'Q', resposta: 'A' }, ['markdown']);
     const user = msgs[1].content;

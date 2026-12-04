@@ -103,6 +103,7 @@ import { PrismaStudyCardQuery } from '../modules/study/infrastructure/persistenc
 import { PrismaStudySessionLifecycle } from '../modules/study/infrastructure/persistence/prisma-study-session-lifecycle';
 import { PrismaStudyFlashcardQuery } from '../modules/study/infrastructure/persistence/prisma-study-flashcard.query';
 import { PrismaStudyDeckQuery } from '../modules/study/infrastructure/persistence/prisma-study-deck.query';
+import { PrismaConnectedConceptsQuery } from '../modules/curriculum/infrastructure/persistence/prisma-connected-concepts.query';
 import { PrismaCardImportanceQuery } from '../modules/curriculum/infrastructure/persistence/prisma-card-importance.query';
 import { DiagnoseConceptErrorsUseCase } from '../modules/curriculum/application/use-cases/diagnose-concept-errors.use-case';
 import {
@@ -147,6 +148,7 @@ import { PrismaVaultImportSessionRepository } from '../modules/study/infrastruct
     { provide: STUDY_FLASHCARD_QUERY, useClass: PrismaStudyFlashcardQuery },
     PrismaConceitoImportanceRepository,
     PrismaCardImportanceQuery,
+    PrismaConnectedConceptsQuery,
     { provide: STUDY_DECK_QUERY, useClass: PrismaStudyDeckQuery },
     { provide: CLOCK, useClass: SystemClock },
     {

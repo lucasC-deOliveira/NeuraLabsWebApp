@@ -11,7 +11,7 @@ import { DeckReadingDialog } from "./DeckReadingDialog";
 interface DeckStudyWindowProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  header: (floating: boolean, widgetAction?: ReactNode) => ReactNode;
+  header: (floating: boolean) => ReactNode;
   children: ReactNode;
 }
 
@@ -76,13 +76,13 @@ export function DeckStudyWindow({ open, onOpenChange, header, children }: DeckSt
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} disablePointerDismissal>
-      <DeckReadingDialog header={
+      <DeckReadingDialog readingAction={isDesktop() ? (
+        <Button className="h-auto w-fit gap-1.5 px-1 py-1 text-xs text-muted-foreground" size="sm" variant="ghost" onClick={detach}>
+          <AppWindowIcon className="size-3.5" /> Abrir como widget
+        </Button>
+      ) : undefined} header={
         <>
-          {header(false, isDesktop() ? (
-            <Button className="h-auto w-fit gap-1.5 px-1 py-1 text-xs text-muted-foreground" size="sm" variant="ghost" onClick={detach}>
-              <AppWindowIcon className="size-3.5" /> Abrir como widget
-            </Button>
-          ) : undefined)}
+          {header(false)}
           {widgetError && <p role="alert" className="mt-2 text-sm text-destructive">Não foi possível abrir o widget de estudo.</p>}
         </>
       }>

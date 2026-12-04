@@ -37,11 +37,12 @@ async function translateCardText(source: CardText): Promise<CardText> {
   };
 }
 
-export function FlashcardLanguage({ id, question, answer, onSwitch, children }: {
+export function FlashcardLanguage({ id, question, answer, onSwitch, action, children }: {
   id: string;
   question: string;
   answer: string;
   onSwitch: () => void;
+  action?: ReactNode;
   children: (text: CardText) => ReactNode;
 }) {
   const [folder, setFolder] = useState<string | null>(null);
@@ -106,16 +107,17 @@ export function FlashcardLanguage({ id, question, answer, onSwitch, children }: 
 
   return (
     <>
-      {folder && (
-        <div className="mb-2 flex flex-wrap justify-end gap-1" aria-label="Idioma do cartão">
-          {english ? <>
+      {(folder || action) && (
+        <div className="mb-2 flex flex-wrap justify-end gap-1" aria-label="Ações do cartão">
+          {folder && (english ? <>
             <Button size="sm" variant={showEnglish ? "ghost" : "secondary"} aria-pressed={!showEnglish} onClick={() => choose(false)}>PT</Button>
             <Button size="sm" variant={showEnglish ? "secondary" : "ghost"} aria-pressed={showEnglish} onClick={() => choose(true)}>EN</Button>
           </> : !draft && (
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => void generate()}>
               {busy ? "Traduzindo…" : "Traduzir para inglês"}
             </Button>
-          )}
+          ))}
+          {action}
         </div>
       )}
       {error && <p role="alert" className="mb-2 text-sm text-destructive">{error}</p>}

@@ -18,7 +18,17 @@ export interface CardSchedule {
   ultimaRevisao: string;
 }
 
+export interface StudyConceptTag {
+  conceito: string;
+  topico: string;
+  topicoId: string;
+  assunto: string;
+  assuntoId: string;
+}
+
 export interface StudyCard {
+  conceitosConectados?: StudyConceptTag[];
+  correctionTarget?: "vault" | { graphId: string };
   id: string;
   pergunta: string;
   resposta: string;

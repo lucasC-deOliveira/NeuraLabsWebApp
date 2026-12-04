@@ -2,7 +2,16 @@ import { STARTING_EASE } from '../services/spaced-repetition';
 
 // Read model for assembling a study session. Fields mirror the API response
 // shown to the user (Portuguese), so it is a query projection, not an aggregate.
+export interface StudyConceptTag {
+  conceito: string;
+  topico: string;
+  topicoId: string;
+  assunto: string;
+  assuntoId: string;
+}
+
 export interface StudyCardView {
+  conceitosConectados?: StudyConceptTag[];
   id: string;
   pergunta: string;
   resposta: string;

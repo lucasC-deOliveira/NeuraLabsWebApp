@@ -221,6 +221,7 @@ export interface GraphAiPort {
     pergunta: string;
     resposta: string;
     operations: ImproveFlashcardOperation[];
+    correctionNote?: string;
   }): Promise<{ pergunta: string; resposta: string }>;
   improveQuestao(input: ImproveQuestaoInput): Promise<ImprovedQuestao>;
   improveNota(input: {

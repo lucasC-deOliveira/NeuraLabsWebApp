@@ -9,6 +9,7 @@ import {
 import type { LlmPort } from '../../domain/ports/llm-port';
 
 export interface ImproveFlashcardInput extends FlashcardContent {
+  correctionNote?: unknown;
   operations: unknown; // validado em normalizeOperations (borda desconfia da entrada)
 }
 
@@ -30,7 +31,7 @@ export class ImproveFlashcardUseCase {
     const raw = await this.llm.complete({
       userId,
       maxTokens: improveMaxTokens(content),
-      messages: improveFlashcardMessages(content, operations),
+      messages: improveFlashcardMessages(content, operations, input.correctionNote),
     });
     return parseImprovedFlashcard(parseAiJson(raw || '{}'), content);
   }
