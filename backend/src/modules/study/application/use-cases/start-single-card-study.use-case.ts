@@ -6,7 +6,10 @@ import type { StudySessionRepository } from '../../domain/ports/study-session-re
 
 export interface StartSingleCardResult {
   sessionId: string | null;
-  card: Pick<FlashcardStudyView, 'id' | 'pergunta' | 'resposta' | 'conceito' | 'conceitosConectados'>;
+  card: Pick<
+    FlashcardStudyView,
+    'id' | 'pergunta' | 'resposta' | 'conceito' | 'conceitosConectados'
+  >;
   due: boolean;
   proximaRevisao: string | null;
   ultimaRevisao: string | null;

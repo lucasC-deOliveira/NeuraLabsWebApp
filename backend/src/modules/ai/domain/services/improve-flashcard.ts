@@ -36,9 +36,10 @@ export function improveFlashcardMessages(
 ): LlmMessage[] {
   const instructions = operations.map((op) => OP_INSTRUCTIONS[op]).join('\n');
   const note = typeof correctionNote === 'string' ? correctionNote.trim().slice(0, 1000) : '';
-  const focus = note && operations.includes('content')
-    ? `\nVerifique o possível erro indicado pelo estudante (JSON): ${JSON.stringify(note)}. Corrija apenas o necessário. Preserve fórmulas LaTeX, blocos de código e fontes, salvo se fizerem parte do erro.`
-    : '';
+  const focus =
+    note && operations.includes('content')
+      ? `\nVerifique o possível erro indicado pelo estudante (JSON): ${JSON.stringify(note)}. Corrija apenas o necessário. Preserve fórmulas LaTeX, blocos de código e fontes, salvo se fizerem parte do erro.`
+      : '';
   const user = `Melhorias pedidas:\n${instructions}${focus}\n\nFLASHCARD (JSON):\n${JSON.stringify(content)}`;
   return [
     { role: 'system', content: SYSTEM_PROMPT },
