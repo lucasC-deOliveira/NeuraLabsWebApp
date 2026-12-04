@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { PNG } from 'pngjs';
 import {
   collectMarkers,
   imageToPng,
@@ -50,7 +51,6 @@ describe('scanImageBoxes', () => {
       argsArray: [place(0, 0, 50, 50), [image]],
     };
     expect(scanImageBoxes(operators, OPS, 40)[0].inlineImage).toBe(image);
-    expect(imageToPng(image)).not.toBeNull();
   });
 
   it('restores the CTM on q/Q, so a restored transform does not leak', () => {
@@ -109,8 +109,23 @@ describe('imageToPng', () => {
     expect(png?.subarray(0, 8)).toEqual(PNG_SIGNATURE);
   });
 
+  it('decodes one-bit grayscale pixels row by row with opaque alpha', () => {
+    const img: PdfImage = {
+      width: 2,
+      height: 2,
+      kind: 1,
+      data: new Uint8Array([0b10000000, 0b01000000]),
+    };
+    const png = imageToPng(img);
+    expect(png).not.toBeNull();
+    const decoded = PNG.sync.read(png!);
+    const white = [255, 255, 255, 255];
+    const black = [0, 0, 0, 255];
+    expect(Array.from(decoded.data)).toEqual([...white, ...black, ...black, ...white]);
+  });
+
   it('returns null for an unsupported image kind', () => {
-    const img: PdfImage = { width: 1, height: 1, kind: 1, data: new Uint8Array([0]) };
+    const img: PdfImage = { width: 1, height: 1, kind: 99, data: new Uint8Array([0]) };
     expect(imageToPng(img)).toBeNull();
   });
 });
