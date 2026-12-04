@@ -29,6 +29,8 @@ import { NotaFields, NotaAiSuggestions, type NotaSuggestion } from "./NotaForm";
 import { ExistingItemsPicker } from "./ExistingItemsPicker";
 import { NodeTypeSelect, NameDescriptionFields, FlashcardFields } from "./NodeFields";
 import { CreateNodeProcessing } from "./CreateNodeProcessing";
+import type { ExamUploadProgress } from "@contracts/exam-upload-progress";
+import { ExamUploadProgressNotice } from "@/components/exam-upload-progress-notice";
 
 export interface NamedRef {
   id: string;
@@ -93,6 +95,8 @@ export interface CreateNodeVm {
     setSelectedProvaId: (id: string) => void;
     uploadStep: ProvaUploadStep;
     provaFile: File | null;
+    progress: ExamUploadProgress;
+    importError: string | null;
     setProvaFile: (file: File | null) => void;
     gabaritoFile: File | null;
     setGabaritoFile: (file: File | null) => void;
@@ -123,7 +127,8 @@ export interface CreateNodeVm {
 function submitLabel(vm: CreateNodeVm): string {
   if (vm.selectedType === "PROVA") {
     if (vm.prova.subMode === "existing") return "Vincular prova ao grafo";
-    return vm.prova.uploadStep === "review" ? "Criar prova e adicionar ao grafo" : "Processar arquivos";
+    if (vm.prova.uploadStep === "review") return "Criar prova e adicionar ao grafo";
+    return vm.prova.importError ? "Retomar importação" : "Processar arquivos";
   }
   if (vm.selectedType === "EDITAL") return "Importar edital e completar grafo";
   if (vm.activeTab === "create") return "Criar nó";
@@ -178,12 +183,14 @@ export function CreateNodeDialog({ vm, parents }: { vm: CreateNodeVm; parents: C
 
         {busy ? (
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <CreateNodeProcessing
+            {isProva && vm.prova.uploadStep === "reviewing" ? (
+              <div className="py-4"><ExamUploadProgressNotice progress={vm.prova.progress} /></div>
+            ) : <CreateNodeProcessing
               isProva={isProva}
               provaSaving={provaSaving}
               isEdital={isEdital}
               editalSaving={editalSaving}
-            />
+            />}
           </div>
         ) : (
           <>
@@ -328,6 +335,7 @@ function CreateTabBody({ vm, parents }: { vm: CreateNodeVm; parents: CreateNodeP
           onSelectProva={vm.prova.setSelectedProvaId}
           uploadStep={vm.prova.uploadStep}
           provaFile={vm.prova.provaFile}
+          importError={vm.prova.importError}
           onProvaFile={vm.prova.setProvaFile}
           gabaritoFile={vm.prova.gabaritoFile}
           onGabaritoFile={vm.prova.setGabaritoFile}

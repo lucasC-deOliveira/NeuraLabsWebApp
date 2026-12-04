@@ -1,6 +1,8 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
+import { MarkdownContent } from "@/components/markdown-content";
+import { ExamFigurePreview } from "@/components/exam-figure-preview";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2Icon, AlertCircleIcon, Trash2Icon } from "lucide-react";
 import type { ParsedQuestaoPreview } from "../../domain/prova.types";
@@ -34,7 +36,8 @@ export function ParsedQuestaoRow({ q, onRemove, onViewSource }: {
               {q.gabarito}
             </span>
           </div>
-          <p className="whitespace-pre-wrap break-words text-sm leading-snug">{q.enunciado}</p>
+          <MarkdownContent>{q.enunciado}</MarkdownContent>
+          <ExamFigurePreview images={(q.imagens ?? []).filter((image) => image.alternativa === null)} />
           {onViewSource && (
             <Button type="button" variant="link" size="sm" className="h-auto p-0"
               aria-label={`Ver questão ${q.numero} no PDF original`} onClick={() => onViewSource(q)}>
@@ -44,9 +47,13 @@ export function ParsedQuestaoRow({ q, onRemove, onViewSource }: {
           {q.alternativas && (
             <div className="mt-1 space-y-1">
               {q.alternativas.map((a) => (
-                <p key={a.letra} className={`whitespace-pre-wrap break-words text-xs ${a.letra === q.gabarito ? "font-medium text-green-600 dark:text-green-400" : "text-muted-foreground"}`}>
-                  <span className="font-mono">{a.letra}.</span> {a.texto}
-                </p>
+                <div key={a.letra} className={`flex items-baseline gap-2 text-xs ${a.letra === q.gabarito ? "font-medium text-green-600 dark:text-green-400" : "text-muted-foreground"}`}>
+                  <span className="font-mono">{a.letra}.</span>
+                  <div className="min-w-0">
+                    <MarkdownContent>{a.texto}</MarkdownContent>
+                    <ExamFigurePreview images={(q.imagens ?? []).filter((image) => image.alternativa === a.letra)} />
+                  </div>
+                </div>
               ))}
             </div>
           )}

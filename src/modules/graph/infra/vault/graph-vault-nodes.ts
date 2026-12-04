@@ -1,9 +1,11 @@
 import type { VaultFile, VaultGraphFolder, VaultGraphMarkdownWrite } from "@/lib/vault-bridge";
-import { replaceVaultNodeContent, type VaultNode } from "@/lib/vault-format";
+import { parseNode, replaceVaultNodeContent, type VaultNode } from "@/lib/vault-format";
 import { decodeVaultGraphManifest, findVaultGraphFolder, VAULT_GRAPH_MANIFEST } from "@/lib/vault-graph-manifest";
 import type { ConceptEditGraph, GraphNodeEditorPort, LoadConceptEditImpact, NodeDetails } from "../../application/ports/graph-nodes.port";
 import { parseVaultGraphNode, type VaultGraphSource } from "./graph-vault-reader";
 import type { VaultEdgeFiles } from "./graph-vault-edges";
+import type { GraphExamStudyPort, QuestaoView } from "../../application/ports/graph-prova.port";
+import type { ImprovedQuestao } from "../../application/ports/graph-ai.port";
 
 export interface VaultNodeFiles extends Pick<VaultEdgeFiles, "listGraphFolders" | "read"> {
   readFile(dir: string, relPath: string): Promise<string | null>;
@@ -78,6 +80,40 @@ async function sharedNodeCopies(files: VaultNodeFiles, source: NodeSnapshot): Pr
   const folders = (await files.listGraphFolders()).filter((folder) => folder.directory !== source.dir);
   const copies = await Promise.all(folders.map((folder) => readSnapshot(files, folder, source.node.tipo, source.node.id)));
   return copies.filter((copy): copy is NodeSnapshot => copy !== null);
+}
+
+function questionRevision(question: Pick<VaultNode, "enunciado" | "alternativas" | "explicacao" | "gabarito"> | QuestaoView): string {
+  return JSON.stringify([question.enunciado ?? "", (question.alternativas ?? []).map(({ letra, texto }) => [letra, texto]),
+    question.explicacao ?? "", question.gabarito ?? ""]);
+}
+
+function planStudyQuestionWrite(snapshot: NodeSnapshot, original: QuestaoView, result: ImprovedQuestao): VaultGraphMarkdownWrite {
+  if (questionRevision(snapshot.node) !== questionRevision(original)) {
+    throw new Error("A questão ou uma cópia mudou no vault. Reabra o estudo antes de aplicar.");
+  }
+  const improved = { ...snapshot.node, ...result, explicacao: result.explicacao.trim() };
+  const next = replaceVaultNodeContent(snapshot.file.content, improved);
+  const parsed = parseNode(next);
+  if (!parsed || questionRevision(parsed) !== questionRevision(improved)) {
+    throw new Error("A sugestão usa um formato que não pode ser salvo com segurança nesta questão do vault.");
+  }
+  return { dir: snapshot.dir, relPath: snapshot.file.relPath, expected: snapshot.file.content, next };
+}
+
+/** Applies approved study text against the current vault revision.
+ * @example await makeVaultStudyQuestionSaver(files, graphId)(question, suggestion)
+ */
+export function makeVaultStudyQuestionSaver(files: VaultNodeFiles, graphId: string): NonNullable<GraphExamStudyPort["saveQuestionImprovement"]> {
+  return async (original, result): Promise<void> => {
+    const folder = findVaultGraphFolder(await files.listGraphFolders(), graphId);
+    const source = folder && await readSnapshot(files, folder, "QUESTION", original.id);
+    if (!source) throw new Error("A questão não está mais neste grafo do vault.");
+    const copies = await sharedNodeCopies(files, source);
+    const writes = [source, ...copies].map((copy) => planStudyQuestionWrite(copy, original, result));
+    if (!(await files.replaceGraphMarkdownBatch(writes))) {
+      throw new Error("A questão mudou no vault durante a gravação. Reabra o estudo e tente novamente.");
+    }
+  };
 }
 
 async function saveSnapshot(

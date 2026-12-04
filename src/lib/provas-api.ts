@@ -127,6 +127,7 @@ export async function parseProvaUpload(
   // Desligar = extração só determinística (0 token de LLM) no backend.
   if (!aiExtraction) formData.append("aiExtraction", "false");
   if (progress) formData.append("progress", "stream");
+  if (progress?.importId) formData.append("importId", progress.importId);
 
   const base = (await import("./api")).resolveApiUrl();
   const token = getToken();

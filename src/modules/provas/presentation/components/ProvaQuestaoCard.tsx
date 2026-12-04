@@ -4,6 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import type { ReactNode } from "react";
 import { CheckCircle2Icon, CircleIcon, KeyIcon } from "lucide-react";
 import { ConceptTags, type ConceptTagSelection } from "@/components/concept-tags";
+import { ImproveQuestionButton, QuestionResolutionButton } from "@/components/questao/ImproveQuestionButton";
+import { MarkdownContent } from "@/components/markdown-content";
 import type { ProvaQuestaoItem } from "../../domain/prova.types";
 
 const TIPO_LABEL: Record<string, string> = {
@@ -11,7 +13,7 @@ const TIPO_LABEL: Record<string, string> = {
   MULTIPLA_ESCOLHA: "Múltipla escolha",
 };
 
-export function ProvaQuestaoCard({ pq, numero, showGabarito, onSelectTag, source }: {
+export function ProvaQuestaoCard({ pq, numero, showGabarito, onSelectTag, source, onImprove, onResolve }: {
   pq: ProvaQuestaoItem;
   // O número da prova (ordem + 1), não a posição na tela: com filtro ou paginação
   // a questão 47 continua sendo a 47.
@@ -19,6 +21,8 @@ export function ProvaQuestaoCard({ pq, numero, showGabarito, onSelectTag, source
   showGabarito: boolean;
   onSelectTag: (selection: ConceptTagSelection) => void;
   source?: ReactNode;
+  onImprove?: () => void;
+  onResolve?: () => void;
 }) {
   return (
     <div className="rounded-lg border bg-card p-4 space-y-3">
@@ -35,8 +39,10 @@ export function ProvaQuestaoCard({ pq, numero, showGabarito, onSelectTag, source
                 — e são clicáveis, viram filtro. */}
             <ConceptTags tags={pq.conceitosConectados} onSelect={onSelectTag} />
           </div>
-          <p className="whitespace-pre-wrap break-words text-sm font-medium leading-snug">{pq.enunciado}</p>
+          <div className="font-medium"><MarkdownContent>{pq.enunciado}</MarkdownContent></div>
           {source}
+          {onImprove && <ImproveQuestionButton onOpen={onImprove} />}
+          {onResolve && <QuestionResolutionButton onOpen={onResolve} />}
         </div>
       </div>
 
@@ -59,7 +65,7 @@ export function ProvaQuestaoCard({ pq, numero, showGabarito, onSelectTag, source
                   : <CircleIcon className="size-3.5 shrink-0 opacity-50" />
                 }
                 <span className="font-mono text-[11px] opacity-60">{alt.letra}.</span>
-                {alt.texto}
+                <div className="min-w-0"><MarkdownContent>{alt.texto}</MarkdownContent></div>
               </div>
             );
           })}
@@ -84,9 +90,10 @@ export function ProvaQuestaoCard({ pq, numero, showGabarito, onSelectTag, source
 
       {/* Explicação */}
       {showGabarito && pq.explicacao && (
-        <p className="ml-10 text-xs text-muted-foreground bg-muted/50 rounded px-2.5 py-2">
-          {pq.explicacao}
-        </p>
+        <section className="ml-10 min-w-0 bg-muted/50 rounded px-2.5 py-2">
+          <h3 className="text-sm font-medium">Como resolver passo a passo</h3>
+          <MarkdownContent>{pq.explicacao}</MarkdownContent>
+        </section>
       )}
     </div>
   );

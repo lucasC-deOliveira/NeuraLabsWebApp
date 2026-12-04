@@ -16,6 +16,7 @@ import type { ParsedQuestaoPreview } from "../../domain/prova.types";
 import { validateProvaDraft } from "../../domain/services/prova-form";
 import { FileDropzone } from "./FileDropzone";
 import { ExamQuestionSourceReview } from "./ExamQuestionSourceReview";
+import { ExamUploadProgressNotice } from "@/components/exam-upload-progress-notice";
 
 const UPLOAD_ACCEPT =
   ".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain";
@@ -49,42 +50,17 @@ function UploadStep({ provaFile, gabaritoFile, progress, error, onProva, onGabar
           <FileDropzone label="Gabarito (PDF, DOCX ou TXT)" accept={UPLOAD_ACCEPT} file={gabaritoFile} onFile={onGabarito} disabled={parsing} />
         </div>
       </div>
-      {progress && <UploadProgressNotice progress={progress} />}
+      {progress && <ExamUploadProgressNotice progress={progress} />}
       {error && <div role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{error}</div>}
       <Button className="w-full gap-2" onClick={onParse} disabled={parsing || !provaFile || !gabaritoFile}>
         {parsing ? (
           <><Loader2Icon className="size-4 animate-spin" /> Importação em andamento</>
         ) : (
-          <><UploadCloudIcon className="size-4" /> Analisar arquivos</>
+          <><UploadCloudIcon className="size-4" /> {error ? "Retomar importação" : "Analisar arquivos"}</>
         )}
       </Button>
     </div>
   );
-}
-
-function UploadProgressNotice({ progress }: { progress: ExamUploadProgress }) {
-  if (progress.stage === "processing") {
-    return (
-      <div role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
-        <p className="font-medium">{processingMessage(progress)}</p>
-        <p className="text-muted-foreground">A revisão abre quando o servidor terminar. Arquivos grandes podem demorar.</p>
-      </div>
-    );
-  }
-  return (
-    <div className="space-y-2 rounded-md border bg-muted/40 p-3 text-sm">
-      <p role="status" className="font-medium">Enviando prova e gabarito ao servidor…</p>
-      <progress aria-label="Envio dos arquivos" className="w-full" max={100} value={progress.percent ?? undefined} />
-      {progress.percent !== null && <p className="text-muted-foreground">{progress.percent}% enviado</p>}
-    </div>
-  );
-}
-
-function processingMessage(progress: Extract<ExamUploadProgress, { stage: "processing" }>): string {
-  if (progress.step === "reading") return "Lendo a prova e o gabarito…";
-  if (progress.step === "figures") return "Associando as figuras às questões…";
-  if (progress.step === "batches") return `Extraindo questões · ${progress.completed} de ${progress.total} lotes concluídos`;
-  return "Arquivos enviados. Extraindo questões e cruzando com o gabarito…";
 }
 
 type SaveStage = "creating" | "archiving" | null;
@@ -162,6 +138,7 @@ export function ImportTab({ onCreated }: { onCreated: (id: string) => void }) {
   const [progress, setProgress] = useState<ExamUploadProgress | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const uploadRef = useRef<AbortController | null>(null);
+  const importId = useRef<string | null>(null);
   const [parsed, setParsed] = useState<ParsedQuestaoPreview[] | null>(null);
   const [missingQuestionNumbers, setMissingQuestionNumbers] = useState<number[]>([]);
   const [titulo, setTitulo] = useState("");
@@ -177,7 +154,11 @@ export function ImportTab({ onCreated }: { onCreated: (id: string) => void }) {
     setProgress({ stage: "upload", percent: null });
     setUploadError(null);
     try {
-      const result = await provasHttp.parseUpload(provaFile, gabaritoFile, { onProgress: setProgress, signal: upload.signal });
+      const result = await provasHttp.parseUpload(provaFile, gabaritoFile, {
+        onProgress: setProgress,
+        signal: upload.signal,
+        importId: importId.current ??= crypto.randomUUID(),
+      });
       if (upload.signal.aborted) return;
       if (result.questoes.length === 0) {
         setUploadError("Nenhuma questão foi encontrada. Se o PDF for escaneado, tente uma versão com texto pesquisável.");
@@ -235,7 +216,7 @@ export function ImportTab({ onCreated }: { onCreated: (id: string) => void }) {
           saving={saving}
           onTitulo={setTitulo}
           onDescricao={setDescricao}
-          onReset={() => { setParsed(null); setTitulo(""); }}
+          onReset={() => { importId.current = null; setParsed(null); setTitulo(""); }}
           onRemove={removeQuestao}
           onSave={handleSave}
         />
@@ -245,8 +226,8 @@ export function ImportTab({ onCreated }: { onCreated: (id: string) => void }) {
           gabaritoFile={gabaritoFile}
           progress={progress}
           error={uploadError}
-          onProva={(file) => { setProvaFile(file); setUploadError(null); }}
-          onGabarito={(file) => { setGabaritoFile(file); setUploadError(null); }}
+          onProva={(file) => { importId.current = null; setProvaFile(file); setUploadError(null); }}
+          onGabarito={(file) => { importId.current = null; setGabaritoFile(file); setUploadError(null); }}
           onParse={handleParse}
         />
       )}

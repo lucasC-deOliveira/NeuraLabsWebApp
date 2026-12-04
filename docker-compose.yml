@@ -92,6 +92,7 @@ services:
       FRONTEND_ORIGIN: "${FRONTEND_ORIGIN:-http://localhost:3000}"
       # Limita quantas páginas de PDF a prova lê (0 = todas). Ex.: 2 para testar barato.
       PROVA_MAX_PAGES: "${PROVA_MAX_PAGES:-0}"
+      PROVA_LAST_PAGES: "${PROVA_LAST_PAGES:-0}"
       # TTS: o backend faz proxy para o container Piper (rede interna do compose).
       PIPER_BASE_URL: "${PIPER_BASE_URL:-http://piper:5000}"
     ports:

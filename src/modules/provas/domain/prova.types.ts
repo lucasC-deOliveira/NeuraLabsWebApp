@@ -55,6 +55,7 @@ export interface ParsedQuestaoPreview {
   alternativas: AlternativaMultipla[] | null;
   gabarito: string;
   explicacao: string | null;
+  imagens?: { mimetype: string; base64: string; alternativa: string | null }[];
 }
 
 export interface ParseUploadResult {

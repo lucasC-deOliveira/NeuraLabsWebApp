@@ -22,6 +22,8 @@ import { ProvasFilters } from "./components/ProvasFilters";
 import { invalidateProvasList } from "./services/provas-cache";
 import { forgetCachedProva } from "./services/prova-detail-cache";
 import { MiniGraphModal } from "@/components/mini-graph/MiniGraphModal";
+import { useArchivedExamLinks } from "@/components/exam-original-view";
+import { invalidateQuestoesList } from "@/modules/questions/presentation/services/questoes-cache";
 
 // 11 por página: as linhas são baixas, cabem mais que os cartões de questão.
 const PAGE_SIZE = 11;
@@ -116,6 +118,7 @@ export function ProvasListPage({ onOpenAnalytics, onOpenStudy }: {
   onOpenStudy?: (provaId: string) => void;
 }) {
   const { provas, loading, remove } = useProvasList();
+  const originals = useArchivedExamLinks();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [graphProva, setGraphProva] = useState<ProvaListItem | null>(null);
   const [criteria, setCriteria] = useState<ProvaCriteria>(DEFAULT_PROVA_CRITERIA);
@@ -137,11 +140,12 @@ export function ProvasListPage({ onOpenAnalytics, onOpenStudy }: {
   const handleDelete = async (e: React.MouseEvent, id: string): Promise<void> => {
     e.preventDefault();
     e.stopPropagation();
-    if (!confirm("Excluir esta prova?")) return;
+    if (!confirm("Excluir esta prova e as questões que só pertencem a ela? Questões usadas em outras provas serão mantidas.")) return;
     setDeletingId(id);
     try {
       await provasHttp.deleteProva(id);
       remove(id);
+      invalidateQuestoesList();
       forgetCachedProva(id); // reabrir a URL da prova excluída não a mostra do cache
       invalidateProvasList(); // e a listagem não a ressuscita em outra tela/aba
       toast.success("Prova excluída");
@@ -185,8 +189,8 @@ export function ProvasListPage({ onOpenAnalytics, onOpenStudy }: {
           ) : (
             <div className="space-y-3">
               {paged.items.map((p) => (
+                <div key={p.id} className="space-y-1.5">
                 <ProvaRow
-                  key={p.id}
                   prova={p}
                   deleting={deletingId === p.id}
                   onDelete={(e) => handleDelete(e, p.id)}
@@ -194,12 +198,15 @@ export function ProvasListPage({ onOpenAnalytics, onOpenStudy }: {
                   onStudy={(e) => { e.preventDefault(); e.stopPropagation(); onOpenStudy?.(p.id); }}
                   onGraph={(e) => { e.preventDefault(); e.stopPropagation(); setGraphProva(p); }}
                 />
+                {originals.examSource(p.id)}
+                </div>
               ))}
             </div>
           )}
           <Pagination page={paged.page} totalPages={paged.totalPages} onPage={setPage} />
         </>
       )}
+      {originals.dialog}
       <MiniGraphModal
         open={!!graphProva}
         onOpenChange={(open) => !open && setGraphProva(null)}

@@ -37,6 +37,40 @@ beforeEach(() => {
 });
 
 describe("ImproveQuestaoModal", () => {
+  it("saves a handwritten walkthrough without rewriting the question", async () => {
+    render(<ImproveQuestaoModal open resolutionOnly onOpenChange={vi.fn()} questaoId="q1" onApplied={vi.fn()} />);
+    const user = userEvent.setup();
+    const editor = await screen.findByRole("textbox", { name: "Resolução em Markdown" });
+    expect(screen.queryByRole("button", { name: "Melhorar com IA" })).not.toBeInTheDocument();
+    await user.clear(editor);
+    await user.type(editor, "1. Identify the capital.");
+    await user.click(screen.getByRole("button", { name: "Adicionar macetes" }));
+    await user.click(screen.getByRole("button", { name: "Adicionar macetes" }));
+    expect(editor).toHaveValue("1. Identify the capital.\n\n### Macetes para resolver rápido\n\n");
+    await user.click(screen.getByRole("button", { name: "Salvar resolução" }));
+    expect(graphHttp.updateQuestao).toHaveBeenCalledWith("q1", {
+      explicacao: "1. Identify the capital.\n\n### Macetes para resolver rápido",
+    });
+    expect(graphHttp.improveQuestao).not.toHaveBeenCalled();
+  });
+
+  it("uses the question in the study session and saves through its own storage", async () => {
+    const saveImprovement = vi.fn().mockResolvedValue(undefined);
+    const onApplied = vi.fn();
+    render(<ImproveQuestaoModal open onOpenChange={vi.fn()} questaoId="q1"
+      studyQuestion={{ ...original, tipo: "MULTIPLA_ESCOLHA" }} saveImprovement={saveImprovement} onApplied={onApplied} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /Melhorar com IA/ }));
+    const apply = await screen.findByRole("button", { name: "Aplicar" });
+    expect(saveImprovement).not.toHaveBeenCalled();
+    await userEvent.click(apply);
+
+    expect(saveImprovement).toHaveBeenCalledWith(original, expect.objectContaining({ enunciado: expect.any(String) }));
+    expect(onApplied).toHaveBeenCalled();
+    expect(graphHttp.getQuestao).not.toHaveBeenCalled();
+    expect(graphHttp.updateQuestao).not.toHaveBeenCalled();
+  });
+
   it("improves the question, previews it, and applies (preserving the answer key)", async () => {
     const onApplied = vi.fn();
     render(<ImproveQuestaoModal open onOpenChange={vi.fn()} questaoId="q1" onApplied={onApplied} />);

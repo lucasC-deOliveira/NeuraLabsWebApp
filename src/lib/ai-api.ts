@@ -300,6 +300,7 @@ export function improveQuestao(input: {
   gabarito: string;
   explicacao: string;
   operations: ImproveFlashcardOperation[];
+  resolutionOnly?: boolean;
 }): Promise<{ enunciado: string; alternativas: QuestaoAlternativa[]; explicacao: string }> {
   return apiFetch(`/ai/graph/questions/improve`, { method: "POST", body: JSON.stringify(input) });
 }

@@ -1,8 +1,8 @@
-import type { ExamOriginalFile, ExamOriginalIndex, ExamOriginalKind, ImportedExamResult } from "@contracts/exam-originals";
+import type { ArchivedExamIndex, ExamOriginalFile, ExamOriginalIndex, ExamOriginalKind, ImportedExamResult } from "@contracts/exam-originals";
 import { getOfflineAccountScope } from "./api";
 import { desktop, isDesktop } from "./vault-bridge";
-import { readBrowserExamOriginals, writeBrowserExamOriginals } from "./exam-originals-db";
-import { locateExamQuestionPages } from "./exam-source-pages";
+import { listBrowserExamIndexes, readBrowserExamOriginals, writeBrowserExamOriginals } from "./exam-originals-db";
+import { locateExamQuestionPages, type ExamQuestionSource } from "./exam-source-pages";
 import { openLocalPdf, readPdfPageTexts } from "./pdf-reader";
 
 function browserExamKey(id: string): string {
@@ -29,13 +29,13 @@ async function readExamPdfPages(bytes: Uint8Array): Promise<string[]> {
 
 /** Archives both source files and links questions by ID, e.g. archiveImportedExam(result, exam, key, questions). */
 export async function archiveImportedExam(
-  result: ImportedExamResult, examFile: File, answerFile: File | null, questions: { enunciado: string; numero: number }[],
+  result: ImportedExamResult, examFile: File, answerFile: File | null, questions: Omit<ExamQuestionSource, "id">[],
 ): Promise<void> {
   const exam = await toOriginal(examFile);
   const answerKey = answerFile ? await toOriginal(answerFile) : null;
-  const sources = questions.flatMap(({ enunciado, numero }, index) => {
+  const sources = questions.flatMap((question, index) => {
     const id = result.questaoIds?.[index];
-    return id ? [{ id, enunciado, numero }] : [];
+    return id ? [{ ...question, id }] : [];
   });
   const pages = isExamPdf(exam.name) && sources.length ? await readExamPdfPages(exam.bytes).catch(() => []) : [];
   const originals = { exam, answerKey, questionPages: locateExamQuestionPages(pages, sources) };
@@ -55,9 +55,32 @@ export async function loadExamOriginalIndex(id: string): Promise<ExamOriginalInd
   return local && { exam: local.exam.name, answerKey: local.answerKey?.name ?? null, questionPages: local.questionPages };
 }
 
+/** Discovers local source links for the account, e.g. await loadArchivedExamIndexes(). */
+export async function loadArchivedExamIndexes(): Promise<ArchivedExamIndex[]> {
+  const [browser, vault] = await Promise.all([
+    listBrowserExamIndexes(getOfflineAccountScope()).catch(() => []),
+    isDesktop() ? desktop.vault.listExamOriginalIndexes().catch(() => []) : [],
+  ]);
+  return [...new Map([...browser, ...vault].map((index) => [index.examId, index])).values()];
+}
+
 /** Opens an archived file, e.g. loadExamOriginal(examId, "answerKey"). */
 export async function loadExamOriginal(id: string, kind: ExamOriginalKind): Promise<ExamOriginalFile | null> {
   const vault = isDesktop() && await desktop.vault.getPath();
   const original = vault ? await desktop.vault.readExamOriginal(id, kind) : null;
   return original ?? (await readBrowserExamOriginals(browserExamKey(id)))?.[kind] ?? null;
+}
+
+/** Resolves missing links against the existing local PDF, e.g. recoverExamQuestionPages(id, questions, signal). */
+export async function recoverExamQuestionPages(
+  examId: string, questions: ExamQuestionSource[], signal: AbortSignal,
+): Promise<Record<string, number>> {
+  const exam = await loadExamOriginal(examId, "exam");
+  if (!exam || !isExamPdf(exam.name)) return {};
+  const pdf = await openLocalPdf(exam.bytes.slice(), signal);
+  try {
+    return locateExamQuestionPages(await readPdfPageTexts(pdf, signal), questions);
+  } finally {
+    pdf.close();
+  }
 }

@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld("neuralabs", {
     saveExamOriginals: (id, originals) => ipcRenderer.invoke("vault:save-exam-originals", id, originals),
     readExamIndex: (id) => ipcRenderer.invoke("vault:read-exam-index", id),
     readExamOriginal: (id, kind) => ipcRenderer.invoke("vault:read-exam-original", id, kind),
+    listExamOriginalIndexes: () => ipcRenderer.invoke("vault:list-exam-original-indexes"),
     openExamWord: (id, kind) => ipcRenderer.invoke("vault:open-exam-word", id, kind),
     importLibraryPdf: () => ipcRenderer.invoke("vault:import-library-pdf"),
     readLibraryPdf: (relative) => ipcRenderer.invoke("vault:read-library-pdf", relative),

@@ -39,9 +39,26 @@ describe("NewProvaPage (smoke)", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Extraindo questões");
     act(() => progress?.onProgress({ stage: "processing", step: "batches", completed: 4, total: 9 }));
     expect(screen.getByRole("status")).toHaveTextContent("4 de 9 lotes concluídos");
+    act(() => progress?.onProgress({ stage: "processing", step: "batches", completed: 4, total: 10, retrying: true }));
+    expect(screen.getByRole("status")).toHaveTextContent("Dividimos o trecho");
+    expect(screen.getByRole("status")).toHaveTextContent("Aguardando a IA no lote 5 de 10");
 
     failUpload(new Error("A conexão com o servidor caiu."));
     expect(await screen.findByRole("alert")).toHaveTextContent("A conexão com o servidor caiu.");
-    expect(screen.getByRole("button", { name: "Analisar arquivos" })).toBeEnabled();
+    vi.mocked(parseProvaUpload).mockResolvedValueOnce({
+      tituloSugerido: "Prova",
+      questoes: [{
+        numero: 1, tipo: "MULTIPLA_ESCOLHA", enunciado: "Qual a figura?", explicacao: null,
+        gabarito: "A", alternativas: [{ letra: "A", texto: "Primeira" }],
+        imagens: [
+          { mimetype: "image/png", base64: "AA==", alternativa: null },
+          { mimetype: "image/png", base64: "AQ==", alternativa: "A" },
+        ],
+      }],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Retomar importação" }));
+    expect(progress?.importId).toBeTruthy();
+    expect(vi.mocked(parseProvaUpload).mock.lastCall?.[3]?.importId).toBe(progress?.importId);
+    expect(await screen.findAllByRole("img", { name: "Figura da questão" })).toHaveLength(2);
   });
 });

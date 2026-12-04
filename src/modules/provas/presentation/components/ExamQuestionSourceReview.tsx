@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ExamPdfPages } from "@/components/exam-original-view";
+import { ExamPdfSinglePage } from "@/components/exam-original-view";
 import { openLocalPdf, readPdfPageTexts, type LocalPdf } from "@/lib/pdf-reader";
 import { drawPdfQuestionBand, previewPdfQuestion, type PdfQuestionPreview } from "@/lib/pdf-question-preview";
 import type { PdfQuestionBand } from "@/lib/pdf-question-band";
@@ -86,22 +86,22 @@ function ExamQuestionSourceBody({ source }: { source: ReviewSource }) {
 }
 
 function LocatedQuestion({ book, preview }: { book: LocalPdf; preview: PdfQuestionPreview }) {
-  const [fullPage, setFullPage] = useState(false);
+  const [fullPage, setFullPage] = useState(true);
   const { page, band } = preview;
+  if (!page) return <p role="alert">Não foi possível localizar a página desta questão no PDF original.</p>;
   return (
     <div className="min-w-0 space-y-3">
-      {band && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-muted-foreground">Página {page} do PDF</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">Página {page} do PDF</p>
+        {band && (
           <Button variant="outline" size="sm" onClick={() => setFullPage(!fullPage)}>
-            {fullPage ? "Voltar ao recorte" : "Ver página inteira"}
+            {fullPage ? "Ver recorte da questão" : "Ver página inteira"}
           </Button>
-        </div>
-      )}
-      {!page && <p className="text-sm text-muted-foreground">Não foi possível localizar a questão automaticamente. Navegue pelo PDF para encontrá-la.</p>}
-      {band && page && !fullPage
+        )}
+      </div>
+      {band && !fullPage
         ? <QuestionCrop book={book} page={page} band={band} onFailure={() => setFullPage(true)} />
-        : <ExamPdfPages book={book} initialPage={page ?? 1} />}
+        : <ExamPdfSinglePage book={book} page={page} />}
     </div>
   );
 }

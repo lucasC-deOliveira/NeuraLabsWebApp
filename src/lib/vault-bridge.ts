@@ -37,7 +37,7 @@ export interface VaultGraphFolder {
 }
 
 import type { BookGraphIndex, BookGraphSource } from "@contracts/book-graph-source";
-import type { ExamOriginalFile, ExamOriginalIndex, ExamOriginalKind, ExamOriginals } from "@contracts/exam-originals";
+import type { ArchivedExamIndex, ExamOriginalFile, ExamOriginalIndex, ExamOriginalKind, ExamOriginals } from "@contracts/exam-originals";
 import type { ReaderExplanation, SavedReaderExplanation } from "@contracts/reader-explanation";
 
 export interface VaultBookGraphWrite {
@@ -113,6 +113,7 @@ interface NeuralabsBridge {
     addNodeMedia: (id: string) => Promise<VaultNodeMedia[] | null>;
     saveExamOriginals: (id: string, originals: ExamOriginals) => Promise<void>;
     readExamIndex: (id: string) => Promise<ExamOriginalIndex | null>;
+    listExamOriginalIndexes?: () => Promise<ArchivedExamIndex[]>;
     readExamOriginal: (id: string, kind: ExamOriginalKind) => Promise<ExamOriginalFile | null>;
     openExamWord: (id: string, kind: ExamOriginalKind) => Promise<boolean>;
     importLibraryPdf: () => Promise<{ path: string; name: string } | null>;
@@ -175,6 +176,7 @@ export const desktop = {
     addNodeMedia: (id: string) => required().vault.addNodeMedia(id),
     saveExamOriginals: (id: string, originals: ExamOriginals) => required().vault.saveExamOriginals(id, originals),
     readExamIndex: (id: string) => required().vault.readExamIndex(id),
+    listExamOriginalIndexes: () => required().vault.listExamOriginalIndexes?.() ?? Promise.resolve([]),
     readExamOriginal: (id: string, kind: ExamOriginalKind) => required().vault.readExamOriginal(id, kind),
     openExamWord: (id: string, kind: ExamOriginalKind) => required().vault.openExamWord(id, kind),
     listReaderExplanations: (book: string, page: number) => required().vault.listReaderExplanations(book, page),

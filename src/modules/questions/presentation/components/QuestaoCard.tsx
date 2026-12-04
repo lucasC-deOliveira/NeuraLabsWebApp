@@ -1,6 +1,9 @@
 import { Badge } from "@/components/ui/badge";
+import type { ReactNode } from "react";
 import { Trash2Icon, CheckCircle2Icon, CircleIcon, BarChart3Icon, GraduationCapIcon, NetworkIcon } from "lucide-react";
 import { ConceptTags, type ConceptTagSelection } from "@/components/concept-tags";
+import { ImproveQuestionButton, QuestionResolutionButton } from "@/components/questao/ImproveQuestionButton";
+import { MarkdownContent } from "@/components/markdown-content";
 import type { AlternativaMultipla, QuestaoListItem } from "../../domain/questao.types";
 
 const TIPO_LABEL: Record<string, string> = {
@@ -18,7 +21,7 @@ function AlternativaRow({ alt, isGabarito }: { alt: AlternativaMultipla; isGabar
     <div className={`flex items-center gap-2 text-sm rounded px-2.5 py-1.5 ${isGabarito ? "bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 font-medium" : "text-muted-foreground"}`}>
       {isGabarito ? <CheckCircle2Icon className="size-3.5 shrink-0" /> : <CircleIcon className="size-3.5 shrink-0" />}
       <span className="font-mono text-[11px] opacity-60">{alt.letra}.</span>
-      {alt.texto}
+      <div className="min-w-0"><MarkdownContent>{alt.texto}</MarkdownContent></div>
     </div>
   );
 }
@@ -39,7 +42,10 @@ function QuestaoDetails({ questao }: { questao: QuestaoListItem }) {
         </div>
       )}
       {questao.explicacao && (
-        <p className="text-xs text-muted-foreground bg-muted/50 rounded px-2.5 py-2">{questao.explicacao}</p>
+        <section className="min-w-0 bg-muted/50 rounded px-2.5 py-2">
+          <h3 className="text-sm font-medium">Como resolver passo a passo</h3>
+          <MarkdownContent>{questao.explicacao}</MarkdownContent>
+        </section>
       )}
     </div>
   );
@@ -53,6 +59,9 @@ export function QuestaoCard({
   onDelete,
   onAnalytics,
   onStudy,
+  onImprove,
+  onResolve,
+  source,
   onGraph,
   onSelectTag,
 }: {
@@ -63,12 +72,15 @@ export function QuestaoCard({
   onDelete: () => void;
   onAnalytics?: () => void;
   onStudy?: () => void;
+  onImprove?: () => void;
+  onResolve?: () => void;
+  source?: ReactNode;
   onGraph?: () => void;
   onSelectTag: (selection: ConceptTagSelection) => void;
 }) {
   return (
     <div className="rounded-lg border bg-card p-4 cursor-pointer hover:border-primary/40 transition-colors" onClick={onToggle}>
-      <div className="flex items-start gap-3">
+      <div className="flex flex-wrap items-start gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap mb-1.5">
             <Badge variant="outline" className={`text-[11px] h-5 px-1.5 font-medium ${TIPO_COLOR[questao.tipo]}`}>
@@ -78,9 +90,12 @@ export function QuestaoCard({
                 está sempre nulo, então as tags vêm de lá. */}
             <ConceptTags tags={questao.conceitosConectados} onSelect={onSelectTag} />
           </div>
-          <p className="text-sm font-medium leading-snug">{questao.enunciado}</p>
+          <div className="font-medium"><MarkdownContent>{questao.enunciado}</MarkdownContent></div>
+          {source}
         </div>
-        <div className="flex shrink-0 items-center gap-2 mt-0.5">
+        <div className="mt-0.5 flex flex-wrap items-center gap-2">
+          {onImprove && <ImproveQuestionButton onOpen={onImprove} />}
+          {onResolve && <QuestionResolutionButton onOpen={onResolve} />}
           {onStudy && (
             <button
               className="text-zinc-400 hover:text-primary transition-colors"

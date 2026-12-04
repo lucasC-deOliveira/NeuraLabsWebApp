@@ -113,7 +113,7 @@ import { makeVaultGraphEdges } from "@/modules/graph/infra/vault/graph-vault-edg
 import { makeVaultGraphNodeCreation } from "@/modules/graph/infra/vault/create-vault-graph-node";
 import { listExistingVaultConcepts } from "@/modules/graph/infra/vault/existing-vault-concepts";
 import { makeVaultExamStudy } from "@/modules/graph/infra/vault/vault-exam-study";
-import { canEditVaultGraphNode, prepareVaultNodeEdit } from "@/modules/graph/infra/vault/graph-vault-nodes";
+import { canEditVaultGraphNode, makeVaultStudyQuestionSaver, prepareVaultNodeEdit } from "@/modules/graph/infra/vault/graph-vault-nodes";
 import type { EditableNode } from "@/modules/graph/presentation/hooks/useEditNode";
 import { getConquestConcepts } from "@/lib/gamification-api";
 import { canRelate } from "@/modules/graph/domain/services/relation-rules";
@@ -277,7 +277,10 @@ export default function GraphPage({ embedded }: { embedded?: EmbeddedBookGraph }
     publishCitation(selectedVaultNode ?? hovered ?? null, Boolean(selectedVaultNode));
   }, [publishCitation, readerPage, selectEmbeddedNode, hoverEmbeddedNode, hoveredId, selectedVaultNode, vaultSource]);
   const vaultChat = useMemo(() => vaultSource ? makeVaultChat(graphId, vaultSource) : undefined, [graphId, vaultSource]);
-  const localExamStudy = useMemo(() => vaultSource ? makeVaultExamStudy(graphId, vaultSource, desktop.vault) : undefined, [graphId, vaultSource]);
+  const localExamStudy = useMemo(() => vaultSource ? {
+    ...makeVaultExamStudy(graphId, vaultSource, desktop.vault),
+    saveQuestionImprovement: makeVaultStudyQuestionSaver(desktop.vault, graphId),
+  } : undefined, [graphId, vaultSource]);
   const vaultEdges = useMemo(() => makeVaultGraphEdges(desktop.vault), []);
   const vaultNodeCreation = useMemo(() => makeVaultGraphNodeCreation(desktop.vault), []);
   const localNodeCreation = useMemo(() => vaultBacked ? {

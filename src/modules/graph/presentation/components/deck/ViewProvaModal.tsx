@@ -99,7 +99,7 @@ export function ViewProvaModal({ open, onOpenChange, provaId, studyPort }: ViewP
 
   // Reset during render (react-hooks v7 forbids synchronous setState in the effect body).
   const loadKey = open && provaId ? provaId : "";
-  const originals = useExamOriginalActions(loadKey);
+  const originals = useExamOriginalActions(loadKey, loadKey === prevKey ? prova?.questoes : undefined);
   if (loadKey !== prevKey) {
     setPrevKey(loadKey);
     if (loadKey) { setLoading(true); setProva(null); }

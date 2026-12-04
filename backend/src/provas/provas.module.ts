@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CACHE_PORT, type CachePort } from '../modules/cache/domain/cache-port';
 import { MulterModule } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { ProvasController } from './provas.controller';
@@ -101,12 +102,21 @@ import { PrismaProvaAttemptRepository } from '../modules/provas/infrastructure/p
     {
       // PROVA_MAX_PAGES limita quantas páginas de PDF são lidas (0/ausente = todas).
       provide: DOCUMENT_TEXT_EXTRACTOR,
-      useFactory: () => new MultiFormatTextExtractor(Number(process.env.PROVA_MAX_PAGES) || 0),
+      useFactory: () =>
+        new MultiFormatTextExtractor(
+          Number(process.env.PROVA_MAX_PAGES) || 0,
+          Number.parseInt(process.env.PROVA_LAST_PAGES ?? '0', 10) || 0,
+        ),
     },
     {
       // Mesmo cap de páginas do texto, para as figuras não divergirem do parse.
       provide: EXAM_FIGURE_SOURCE,
-      useFactory: () => new PdfjsFigureExtractor(Number(process.env.PROVA_MAX_PAGES) || 0),
+      useFactory: () =>
+        new PdfjsFigureExtractor(
+          Number(process.env.PROVA_MAX_PAGES) || 0,
+          undefined,
+          Number.parseInt(process.env.PROVA_LAST_PAGES ?? '0', 10) || 0,
+        ),
     },
     {
       provide: EXAM_LLM_PORT,
@@ -152,9 +162,13 @@ import { PrismaProvaAttemptRepository } from '../modules/provas/infrastructure/p
     },
     {
       provide: ParseExamUploadUseCase,
-      useFactory: (extractor: DocumentTextExtractor, llm: ExamLlmPort, figures: ExamFigureSource) =>
-        new ParseExamUploadUseCase(extractor, llm, figures),
-      inject: [DOCUMENT_TEXT_EXTRACTOR, EXAM_LLM_PORT, EXAM_FIGURE_SOURCE],
+      useFactory: (
+        extractor: DocumentTextExtractor,
+        llm: ExamLlmPort,
+        figures: ExamFigureSource,
+        checkpoints: CachePort,
+      ) => new ParseExamUploadUseCase(extractor, llm, figures, checkpoints),
+      inject: [DOCUMENT_TEXT_EXTRACTOR, EXAM_LLM_PORT, EXAM_FIGURE_SOURCE, CACHE_PORT],
     },
     {
       provide: SuggestQuestaoConceitosUseCase,

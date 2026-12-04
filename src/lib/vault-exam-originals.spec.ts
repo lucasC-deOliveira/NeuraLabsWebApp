@@ -2,11 +2,12 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import type { ExamOriginalFile, ExamOriginalIndex, ExamOriginalKind, ExamOriginals } from "@contracts/exam-originals";
+import type { ArchivedExamIndex, ExamOriginalFile, ExamOriginalIndex, ExamOriginalKind, ExamOriginals } from "@contracts/exam-originals";
 
 const store = require("../../electron/vault-exam-originals.js") as {
   saveExamOriginals(vault: string, id: string, originals: ExamOriginals): Promise<void>;
   readExamIndex(vault: string, id: string): Promise<ExamOriginalIndex | null>;
+  listExamOriginalIndexes(vault: string): Promise<ArchivedExamIndex[]>;
   readExamOriginal(vault: string, id: string, kind: ExamOriginalKind): Promise<ExamOriginalFile | null>;
   examWordPath(vault: string, id: string, kind: ExamOriginalKind): Promise<string | null>;
 };
@@ -20,6 +21,9 @@ it("archives both unmodified originals and reads a saved question page after reo
     expect(await store.readExamIndex(vault, "exam-1")).toEqual({
       exam: "Caderno.PDF", answerKey: "Respostas.docx", questionPages: { "q-2": 3 },
     });
+    expect(await store.listExamOriginalIndexes(vault)).toEqual([
+      { examId: "exam-1", exam: "Caderno.PDF", answerKey: "Respostas.docx", questionPages: { "q-2": 3 } },
+    ]);
     expect(await store.readExamOriginal(vault, "exam-1", "answerKey")).toEqual(answerKey);
     expect(await store.examWordPath(vault, "exam-1", "answerKey")).toBe(join(vault, "Resources", "provas", "exam-1", "gabarito.docx"));
     expect(await store.examWordPath(vault, "exam-1", "exam")).toBeNull();
